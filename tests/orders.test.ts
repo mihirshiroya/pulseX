@@ -1,3 +1,4 @@
+import { settleBatch } from "../apps/worker/settle";
 import { place } from "../apps/api/orders";
 import { tx, postTransaction, pool } from "../packages/db";
 import { relay } from "../apps/worker/relay";
@@ -26,6 +27,26 @@ test("duplicate intake, outbox rollback and closed market", async () => {
 		Array.from({ length: 10 }, () => place(user, "key", o)),
 	);
 	assert.equal(new Set(rows.map((r) => r.id)).size, 1);
+	const event = {
+		type: "CANCELLED",
+		marketId: market,
+		orderId: rows[0].id,
+		seq: 1,
+	};
+	await assert.rejects(
+		settleBatch([event, { ...event, seq: 3 }]),
+		/sequence gap/,
+	);
+	assert.equal(
+		(await pool.query("select balance from accounts where id=$1", [user]))
+			.rows[0].balance,
+		"0",
+	);
+	assert.equal(
+		(await pool.query("select * from processed where market=$1", [market]))
+			.rowCount,
+		0,
+	);
 	await assert.rejects(
 		relay(async () => {
 			throw Error("disconnect");
