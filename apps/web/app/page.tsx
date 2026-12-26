@@ -56,6 +56,7 @@ export default function Home() {
 		me?: { realized: number; unrealized: number };
 		watches: { market: string; title: string; target: number; price: number }[];
 	}>();
+	const [report, display] = useState("");
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
 		[side, pick] = useState("YES"),
@@ -488,6 +489,27 @@ export default function Home() {
 					</article>
 				) : page === "Admin" ? (
 					<article>
+						<button
+							type="button"
+							onClick={() =>
+								run(async () =>
+									display(JSON.stringify(await api("/admin/risk"), null, 2)),
+								)
+							}
+						>
+							Risk alerts
+						</button>
+						<button
+							type="button"
+							onClick={() =>
+								run(async () =>
+									display(JSON.stringify(await api("/admin/audit"), null, 2)),
+								)
+							}
+						>
+							Audit log
+						</button>
+						<pre style={{ overflow: "auto" }}>{report}</pre>
 						<form
 							onSubmit={(e) => {
 								e.preventDefault();

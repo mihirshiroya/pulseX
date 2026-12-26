@@ -40,6 +40,13 @@ export function place(userId: string, key: string, input: unknown) {
 				[userId, key, o.market, o.action, o.outcome, o.price, o.qty, o.tif],
 			)
 		).rows[0];
+		if (o.action === "BUY") {
+			const exposure = await c.query(
+				"select coalesce((select qty from positions where userid=$1 and market=$2 and outcome=$3),0)+coalesce(sum(qty-filled),0) as qty from orders where userid=$1 and market=$2 and outcome=$3 and action='BUY' and status in ('pending','open')",
+				[userId, o.market, o.outcome],
+			);
+			if (Number(exposure.rows[0].qty) > 2000) throw Error("position cap");
+		}
 		if (o.action === "BUY")
 			await postTransaction(
 				c,

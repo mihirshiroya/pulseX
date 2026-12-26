@@ -19,3 +19,7 @@ After the API and consumers start, launch `pnpm bot` in another terminal to seed
 Run `pnpm exec playwright test tests/browser.spec.ts` against running services with Playwright Chromium installed or set CHROMIUM to the browser executable. This creates demo accounts and a paused market. Unit and integration tests use temporary schemas in TEST_DATABASE_URL. Use a dedicated database and broker for development.
 
 Set DATABASE_URL, BROKER, REDIS_URL, JWT_SECRET and GOOGLE_CLIENT_ID as needed. The API generates an ephemeral signing key by default. Use a persistent random signing secret for shared deployments. The Google endpoint accepts a verified Google ID credential. The SQL migrations run via pg. The Prisma schema is a partial mapping for inspection, not the migration authority.
+
+## Optional risk analysis
+
+In apps/ai install requirements.txt in a virtual environment, run `python -m unittest`, then `uvicorn main:app`. The admin report displays repeated counterparties and optional model outliers. Neither establishes account linkage or fraud. A null outlier list indicates service failure. Positions are capped at 2,000 per outcome including open purchases. Summaries use the rule, evidence and latest execution directly, without sending user data to a language model.
