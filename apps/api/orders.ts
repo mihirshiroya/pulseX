@@ -11,25 +11,54 @@ const schema = z.object({
 	qty: z.int().positive().max(1000),
 	tif: z.enum(["GTC", "IOC", "FOK"]),
 });
-export function place(userId: string, key: string, input: unknown) {
-	const o = schema.parse(input);
-	z.string().min(1).max(100).parse(key);
-	return pool
-		.query({
-			name: "accept-order-v1",
-			text: "select * from accept_order($1,$2,$3,$4,$5,$6,$7,$8)",
-			values: [
-				userId,
-				key,
-				o.market,
-				o.action,
-				o.outcome,
-				o.price,
-				o.qty,
-				o.tif,
-			],
-		})
-		.then((r) => r.rows[0]);
+type Accepted = z.infer<typeof schema> & {
+	id: string;
+	userid: string;
+	key: string;
+	status: string;
+	filled: number;
+};
+type Pending = {
+	input: z.infer<typeof schema> & { uid: string; key: string };
+	resolve: (order: Accepted) => void;
+	reject: (error: unknown) => void;
+};
+const waiting: Pending[] = [];
+let flushing = false;
+async function flush() {
+	if (flushing) return;
+	flushing = true;
+	try {
+		while (waiting.length) {
+			const batch = waiting.splice(0, 64);
+			try {
+				const { rows } = await pool.query({
+					name: "admit-v1",
+					text: "select admit_batch($1) as result",
+					values: [JSON.stringify(batch.map((item) => item.input))],
+				});
+				if (rows.length !== batch.length) throw Error("missing result");
+				batch.forEach(({ resolve, reject }, i) => {
+					const r = rows[i].result;
+					if (r.error) reject(Error(r.error));
+					else resolve(r);
+				});
+			} catch (e) {
+				for (const item of batch) item.reject(e);
+			}
+		}
+	} finally {
+		flushing = false;
+	}
+}
+const keySchema = z.string().min(1).max(100);
+export async function place(uid: string, key: string, input: unknown) {
+	const order = schema.parse(input);
+	keySchema.parse(key);
+	return new Promise<Accepted>((resolve, reject) => {
+		waiting.push({ input: { uid, key, ...order }, resolve, reject });
+		if (!flushing && waiting.length === 1) setTimeout(flush, 8);
+	});
 }
 export function routes(api: Express, auth: RequestHandler) {
 	api.use(

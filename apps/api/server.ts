@@ -13,7 +13,7 @@ import express, {
 	type ErrorRequestHandler,
 } from "express";
 import { rateLimit } from "express-rate-limit";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createSecretKey, randomBytes } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import jwt from "jsonwebtoken";
 import argon from "argon2";
@@ -21,15 +21,16 @@ import { z } from "zod";
 import { pool, tx, postTransaction } from "../../packages/db";
 @Module({})
 class App {}
-const secret = process.env.JWT_SECRET || randomBytes(32).toString("hex");
+const secret = createSecretKey(
+	Buffer.from(process.env.JWT_SECRET || randomBytes(32).toString("hex")),
+);
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const auth: RequestHandler = (req, res, next) => {
 	try {
 		res.locals.id = (
-			jwt.verify(
-				req.headers.authorization?.slice(7) || "",
-				secret,
-			) as jwt.JwtPayload
+			jwt.verify(req.headers.authorization?.slice(7) || "", secret, {
+				algorithms: ["HS256"],
+			}) as jwt.JwtPayload
 		).sub;
 		if (!res.locals.id) throw Error();
 		next();

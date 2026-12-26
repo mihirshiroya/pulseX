@@ -35,7 +35,16 @@ export function instrument(port: number) {
 	}
 	return meter;
 }
+const histograms = new Map<
+	string,
+	ReturnType<ReturnType<typeof metrics.getMeter>["createHistogram"]>
+>();
 export function record(name: string, value: number, correlation: string) {
-	metrics.getMeter("pulse").createHistogram(name).record(value);
+	let histogram = histograms.get(name);
+	if (!histogram) {
+		histogram = metrics.getMeter("pulse").createHistogram(name);
+		histograms.set(name, histogram);
+	}
+	histogram.record(value);
 	console.log(JSON.stringify({ name, value, correlation, at: Date.now() }));
 }

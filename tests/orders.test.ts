@@ -129,3 +129,39 @@ test("settlement foreign key checks do not stall unrelated reservations", async 
 		});
 	});
 });
+test("a failed order cannot roll back a valid sibling in the same batch", async () => {
+	const uid = crypto.randomUUID(),
+		market = crypto.randomUUID();
+	await tx(async (c) => {
+		await c.query("insert into users(id,email) values($1,$1)", [uid]);
+		await postTransaction(c, "issuer", uid, 50, "grant");
+		await c.query(
+			"insert into markets(id,title,rule,closes,status) values($1,'batch','test',now()+interval '1 hour','active')",
+			[market],
+		);
+	});
+	const o = {
+		market,
+		action: "BUY",
+		outcome: "YES",
+		price: 50,
+		qty: 1,
+		tif: "GTC",
+	};
+	const results = await Promise.allSettled([
+		place(uid, "oversize", { ...o, qty: 2 }),
+		place(uid, "valid", o),
+	]);
+	assert.deepEqual(
+		results.map((r) => r.status),
+		["rejected", "fulfilled"],
+	);
+	assert.equal(
+		(
+			await pool.query("select count(*)::int n from orders where userid=$1", [
+				uid,
+			])
+		).rows[0].n,
+		1,
+	);
+});
