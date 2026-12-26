@@ -12,10 +12,9 @@ export default {
 					"/:rest*",
 			})),
 			{
-				source: "/socket.io/:rest*",
+				source: "/stream",
 				destination:
-					(process.env.SOCKET_URL || "http://127.0.0.1:4001") +
-					"/socket.io/:rest*",
+					(process.env.SOCKET_URL || "http://127.0.0.1:4001") + "/socket.io/",
 			},
 		];
 	},

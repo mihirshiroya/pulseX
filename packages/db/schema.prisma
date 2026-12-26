@@ -46,6 +46,7 @@ qty Int
 filled Int  @default(dbgenerated())
 tif String
 status String  @default(dbgenerated())
+@@unique([userid,key])
 }
 model outbox {
 id Int @id @default(dbgenerated())
@@ -90,7 +91,14 @@ at DateTime?  @default(dbgenerated()) @db.Timestamptz(6)
 }
 model users {
 id String @id @default(dbgenerated())
-email String
+email String @unique
 password String?
 role String  @default(dbgenerated())
+}
+
+model watches {
+ userid String
+ market String
+ target Int?
+ @@id([userid,market])
 }

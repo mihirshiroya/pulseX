@@ -1,5 +1,7 @@
 # PulseX
 
+[Watch the three-minute walkthrough](docs/demo.mp4)
+
 Prediction market simulator with fictional credits only. No deposits, withdrawals, transfers between wallets, prizes or redemption. Seek legal advice before any public launch.
 
 Use Node 24, pnpm 10.28.2 and Docker Compose v2.
@@ -8,13 +10,12 @@ Use Node 24, pnpm 10.28.2 and Docker Compose v2.
     pnpm install --frozen-lockfile && pnpm dev
 
 Run pnpm lint, pnpm check and pnpm test from the root. Use isolated local services for integration tests.
-100k seeded buy orders, Node v24.22.3 matching p99 ms 0.021100000000046748
 
 Void markets pay 50 credits on each side from escrow. Resolution requires the settled close marker.
 
 ## Local demo
 
-After the API and consumers start, launch `pnpm bot` in another terminal to seed three fictional markets and quote through the API until demo funds run out. Restart to create fresh bot accounts. Use localhost port 3000. For admin access register a local account and promote its ID in PostgreSQL, then sign in again. Never give a public self-registration endpoint an automatic admin role.
+After the API and consumers start, launch `pnpm bot` in another terminal to seed three fictional markets and quote through the API and recycle inventory with paired sells. Restart to create fresh bot accounts. Use localhost port 3000. For admin access register a local account and promote its ID in PostgreSQL, then sign in again. Never give a public self-registration endpoint an automatic admin role.
 
 Run `pnpm exec playwright test tests/browser.spec.ts` against running services with Playwright Chromium installed or set CHROMIUM to the browser executable. This creates demo accounts and a paused market. Unit and integration tests use temporary schemas in TEST_DATABASE_URL. Use a dedicated database and broker for development.
 
@@ -42,3 +43,39 @@ Local Linux cloud instance, 4 CPU quota (Xeon Platinum 8573C), 32 GiB memory lim
 The k6 latency threshold failed. This is a small contention test with one-credit, one-share IOC buys, not a throughput or browser benchmark. Requests serialize on a user lock and a market lock. Profile database wait times, consolidate reservation queries, index open orders and unsent events, then compare independent wallets before increasing load. The engine rewrites a growing JSON snapshot on each command. Move to periodic checkpoints with replay before attempting 500 orders/s. Trade-to-browser p95 remains unmeasured.
 
 For failure drills use a disposable Compose stack. Stop Redis, restart Kafka and start Redis again during bot activity. Wait for both consumers to rejoin. Kill the engine process and restart pnpm dev if Turbo exits. Stop bots and wait for the queue to drain. Run `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pulse pulse < load/verify.sql` against the selected demo database. The checks compare wallet balances, escrow, both sides of every pair, fills and event sequences.
+
+## System map
+
+```mermaid
+flowchart LR
+  Web[Next.js] --> API[Nest API]
+  API --> PG[(PostgreSQL)]
+  PG --> Relay
+  Relay --> Commands[Kafka commands]
+  Commands --> Engine
+  Engine --> PG
+  Relay --> Events[Kafka events]
+  Events --> Settlement
+  Settlement --> PG
+  PG --> Projector
+  Projector --> Redis
+  Redis --> Gateway
+  Gateway --> Web
+  API -. Admin only .-> Risk[FastAPI]
+```
+
+One book per market normalizes NO prices to 100 minus price. PostgreSQL owns balances. Buying credits are moved into order-specific holds and settlement spends only from the holds. Selling locks shares. Resolution waits for the settled close marker. One relay reads committed rows in ID order. Engine offsets are acknowledged after a snapshot and result outbox commit together. Settlement checks sequence continuity and deduplicates by market and sequence. Use one partition per topic and keep broker and database state together. Replacing the Kafka log without rebuilding snapshots can invalidate stored offsets.
+
+The gateway uses full book snapshots rather than incremental deltas. Clients discard stale sequence numbers, fetch on subscription and periodically refresh to recover from missed notifications. Charts show up to 150 executions. GET /markets/:id/candles provides minute OHLC and volume. Rankings use average cost and mark positions at the latest YES price or its complement. Derived P&L can use fractional averages and never drives ledger entries.
+
+## Local image and kind
+
+Use a private Linux development machine. Stop the host dev stack before running the image. The demo uses host networking with local-only infrastructure and exposes Next.js on port 3000. Keep it behind a firewall. Run `docker compose -f compose.yaml -f ops/demo.yaml up -d --build` and then `docker compose -f compose.yaml -f ops/demo.yaml exec app tsx apps/worker/bot.ts`. A standard build needs npm access. With matching Linux x64 Node 24 dependencies already installed use `docker build --build-context deps=./node_modules -f ops/Dockerfile.offline -t pulsex:local .` and replace --build with --no-build.
+
+For a disposable kind cluster load the pulsex:local image via `kind load docker-image pulsex:local`, apply `kubectl apply -f ops/kind.yaml`, then run `kubectl port-forward service/pulsex 3000:3000`. Seed from `kubectl exec deployment/pulsex -c app -- tsx apps/worker/bot.ts`. This single-pod example loses all data on pod replacement. It is unsuitable for production.
+
+## Validation notes
+
+The first load run missed the latency threshold. After restarting Kafka and Redis, both consumers rejoined and the pending count returned to zero. After killing the engine and restarting the application, a fresh two-trader browser test and load/verify.sql passed at 155 cumulative trades. The browser test also checks for a live Socket.IO connection through the Next.js proxy. The recording includes paused test markets from earlier runs. Fresh installations seed only the three fictional scenarios.
+
+The application is a local simulator. Use HTTPS and review authentication, access control, operational safety and legal requirements before considering external access. Google sign-in needs a client integration and credentials. The demo has no live financial data feed or external LLM. Deployment to a public host and cluster validation are separate from local image validation.

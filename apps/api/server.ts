@@ -132,7 +132,7 @@ export async function create() {
 		res.json(
 			(
 				await pool.query(
-					"select * from markets where status!='draft' order by title",
+					"select * from markets where status!='draft' order by (status='active') desc,title",
 				)
 			).rows,
 		);

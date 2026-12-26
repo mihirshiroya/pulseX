@@ -16,6 +16,9 @@ test("two traders mint one pair", async ({ browser }) => {
 				const p = await browser.newPage();
 				p.on("pageerror", (e) => console.log(e.message));
 				await p.goto("http://localhost:3000");
+				await expect(p.getByText(/Live · Simulated/)).toBeVisible({
+					timeout: 15000,
+				});
 				await p.getByText("Sign in", { exact: true }).click();
 				await p
 					.getByPlaceholder("email")

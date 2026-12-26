@@ -44,6 +44,10 @@ strong {
 strong svg {
 	margin-right: 9px;
 }
+article > svg {
+	width: 100%;
+	overflow: visible;
+}
 strong span,
 strong svg,
 .quote,
@@ -68,12 +72,12 @@ button {
 	font-weight: 600;
 	font-size: 14px;
 }
-button:hover {
-	filter: brightness(1.2);
-}
 nav button {
 	background: transparent;
 	color: var(--dim);
+}
+button:hover {
+	filter: brightness(1.2);
 }
 .mint {
 	background: var(--mint);
@@ -146,10 +150,6 @@ article + .split {
 	align-items: baseline;
 	gap: 12px;
 	margin-bottom: 20px;
-}
-article > svg {
-	width: 100%;
-	overflow: visible;
 }
 input,
 select {

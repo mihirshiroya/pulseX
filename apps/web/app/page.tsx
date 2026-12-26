@@ -119,7 +119,12 @@ export default function Home() {
 	useEffect(() => {
 		set(blank);
 		if (!id) return;
-		const socket = io({ auth: { token }, transports: ["websocket"] });
+		const socket = io({
+			path: "/stream",
+			addTrailingSlash: false,
+			auth: { token },
+			transports: ["websocket"],
+		});
 		let active = true;
 		function update(d: Snap) {
 			if (active && d.id === id) set((old) => (old.seq > d.seq ? old : d));

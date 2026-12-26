@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    image: pulsex:local
+    network_mode: host
+    init: true
+    restart: on-failure:5
+    depends_on: [postgres,redis,kafka]
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}

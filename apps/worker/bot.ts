@@ -52,18 +52,45 @@ async function bot() {
 			82,
 			Math.max(20, price + Math.round(Math.random() * 8 - 4)),
 		);
+		// Alternate minting and burning to recycle escrow rather than
+		// spending the entire demo grant on one-way flow.
+		const inventory = await Promise.all(
+			accounts.map(async (a) => {
+				const r = await fetch(url + "/me/portfolio", {
+					headers: { authorization: "Bearer " + a.token },
+				});
+				if (!r.ok) throw Error("portfolio unavailable");
+				const w = await r.json();
+				const holding = w.positions.find(
+					(p: { market: string; outcome: string }) =>
+						p.market === market && p.outcome === a.outcome,
+				);
+				return {
+					balance: Number(w.balance),
+					available: holding ? holding.qty - holding.reserved : 0,
+				};
+			}),
+		);
+		const low = inventory.some((p) => p.balance < 100);
+		const sell =
+			(low || Math.floor(i / markets.length) % 2 === 1) &&
+			inventory.every((p) => p.available > 0);
+		if (low && !sell) {
+			await wait(3000);
+			continue;
+		}
 		for (const a of accounts) {
 			const p = a.outcome === "YES" ? price : 100 - price;
 			const order = {
 				market,
-				action: "BUY",
+				action: sell ? "SELL" : "BUY",
 				outcome: a.outcome,
 				price: p,
 				qty: 1,
 				tif: "GTC",
 			};
 			await post("/orders", order, a.token);
-			if (i < 9)
+			if (i < 9 && !sell)
 				await post("/orders", { ...order, price: p - 6 - i, qty: 3 }, a.token);
 		}
 		await wait(3000);

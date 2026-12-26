@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulsex
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: pulsex}
+  template:
+    metadata:
+      labels: {app: pulsex}
+    spec:
+      containers:
+        - name: app
+          image: pulsex:local
+          imagePullPolicy: Never
+          ports: [{containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /markets, port: 3000}
+            periodSeconds: 5
+            timeoutSeconds: 3
+        - name: postgres
+          image: postgres:17
+          env:
+            - {name: POSTGRES_USER, value: pulse}
+            - {name: POSTGRES_PASSWORD, value: dev}
+            - {name: POSTGRES_DB, value: pulse}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+        - name: redis
+          image: redis:8
+        - name: kafka
+          image: apache/kafka:4.0.0
+          volumeMounts:
+            - {name: kafka-data, mountPath: /tmp/kraft-combined-logs}
+      volumes:
+        - {name: data, emptyDir: {}}
+        - {name: kafka-data, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pulsex}
+spec:
+  selector: {app: pulsex}
+  ports: [{port: 3000, targetPort: 3000}]
