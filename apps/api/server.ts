@@ -1,3 +1,4 @@
+import { snapshot } from "../realtime/snapshot";
 import { resolve } from "../worker/settle";
 import { routes } from "./orders";
 import "reflect-metadata";
@@ -212,6 +213,34 @@ export async function create() {
 		},
 	);
 	routes(api, auth);
+	api.get("/markets/:id/snapshot", async (req, res) => {
+		res.json(await snapshot(req.params.id));
+	});
+	api.get("/me/portfolio", auth, async (_, res) => {
+		const id = res.locals.id;
+		const query = async (sql: string) => (await pool.query(sql, [id])).rows;
+		res.json({
+			id,
+			balance: (await query("select balance from accounts where id=$1"))[0]
+				.balance,
+			positions: await query(
+				"select * from positions where userid=$1 and qty>0",
+			),
+			orders: await query(
+				"select * from orders where userid=$1 order by (status in ('pending','open')) desc limit 100",
+			),
+		});
+	});
+	api.get("/me/ledger", auth, async (_, res) => {
+		res.json(
+			(
+				await pool.query(
+					"select * from ledger where account=$1 order by at desc limit 100",
+					[res.locals.id],
+				)
+			).rows,
+		);
+	});
 	const errors: ErrorRequestHandler = (err, _req, res, _next) => {
 		res.status(400).json({
 			error:

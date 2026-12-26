@@ -1,4 +1,8 @@
 {
 	"name": "@pulse/realtime",
-	"private": true
+	"private": true,
+	"scripts": {
+		"dev": "tsx server.ts",
+		"project": "tsx project.ts"
+	}
 }
