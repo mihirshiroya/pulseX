@@ -22,6 +22,24 @@ export class Book {
 	private open = new Map<string, Resting>();
 	private seen = new Set<string>();
 	private seq = 0;
+	snapshot() {
+		return { orders: this.orders, seen: [...this.seen], seq: this.seq };
+	}
+	static restore(state: ReturnType<Book["snapshot"]>) {
+		const book = new Book();
+		book.seq = state.seq;
+		book.seen = new Set(state.seen);
+		for (const r of state.orders) {
+			book.open.set(r.id, r);
+			(r.bid ? book.bids : book.asks)[r.level].push(r);
+		}
+		return book;
+	}
+	close(): Event[] {
+		const events = this.orders.flatMap((r) => this.cancel(r.id, r.userId));
+		events.push({ type: "CLOSED", seq: ++this.seq });
+		return events;
+	}
 	place(o: Order): Event[] {
 		if (this.seen.has(o.id)) return [];
 		// duplicate delivery

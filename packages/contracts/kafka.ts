@@ -11,3 +11,21 @@ export async function producer() {
 	await p.connect();
 	return p;
 }
+export async function consume<T>(
+	topic: string,
+	apply: (event: T, offset: string) => Promise<unknown>,
+) {
+	const consumer = kafka.consumer({ groupId: "pulse-" + topic });
+	await consumer.connect();
+	await consumer.subscribe({ topic, fromBeginning: true });
+	await consumer.run({
+		autoCommit: false,
+		eachMessage: async ({ partition, message }) => {
+			if (!message.value) throw Error("empty message");
+			await apply(JSON.parse(message.value.toString()), message.offset);
+			await consumer.commitOffsets([
+				{ topic, partition, offset: String(BigInt(message.offset) + 1n) },
+			]);
+		},
+	});
+}

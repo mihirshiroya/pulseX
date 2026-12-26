@@ -1,4 +1,7 @@
 {
 	"name": "@pulse/engine",
-	"private": true
+	"private": true,
+	"scripts": {
+		"dev": "tsx service.ts"
+	}
 }
