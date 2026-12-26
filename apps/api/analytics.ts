@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from "express";
-import type Redis from "ioredis";
+import Redis from "ioredis";
 import { pool } from "../../packages/db";
-export async function performanceTable() {
+export async function performanceTable(uid?: string) {
 	const positions = new Map<
 		string,
 		{
@@ -13,10 +13,13 @@ export async function performanceTable() {
 			resolved: boolean;
 		}
 	>();
-	const { rows } =
-		await pool.query(`select t.*,o.userid,o.action,o.outcome,m.outcome as result,
-last_value(t.price) over(partition by t.market order by t.seq rows between unbounded preceding and unbounded following) as last
-from trades t join orders o on o.id in(t.maker,t.taker) join markets m on m.id=t.market order by t.market,t.seq`);
+	const { rows } = await pool.query(
+		`select t.qty,t.price,t.market,o.userid,o.action,o.outcome,m.outcome as result,
+(select price from trades where market=t.market order by seq desc limit 1) as last
+from orders o join trades t on o.id in(t.maker,t.taker) join markets m on m.id=t.market
+where ($1::text is null or o.userid=$1) order by t.market,t.seq`,
+		[uid ?? null],
+	);
 	for (const r of rows) {
 		const key = r.userid + r.market + r.outcome;
 		const yes = r.outcome === "YES";
@@ -67,11 +70,42 @@ from trades t join orders o on o.id in(t.maker,t.taker) join markets m on m.id=t
 		.map((r) => ({ ...r, total: Math.round(r.realized + r.unrealized) }))
 		.sort((a, b) => b.total - a.total || a.user.localeCompare(b.user));
 }
+// Cash plus reserved buy credits plus marked inventory minus the grant.
+// Rebuild from current balances rather than replaying every trade per client.
+export async function ranks() {
+	const { rows } = await pool.query(`
+with marks as (select distinct on (market) market,price from trades order by market,seq desc),
+inventory as (select userid,sum(qty::bigint*case when outcome='YES' then price else 100-price end) as value
+ from positions join marks using(market) group by userid),
+holds as (select userid,sum(price*(qty-filled)) as value from orders where action='BUY' and status in ('pending','open') group by userid),
+grants as (select account,sum(amount) as value from ledger where reason in ('grant','signup') and amount>0 group by account)
+select userid as "user",(balance+coalesce(h.value,0)+i.value-g.value)::float as total from inventory i join accounts a on a.id=i.userid join grants g on g.account=i.userid left join holds h using(userid)
+order by total desc,userid desc`);
+	return rows;
+}
 export async function rebuild(redis: Redis) {
-	const scores = await performanceTable();
+	const scores = await ranks();
 	const batch = redis.multi().del("leaderboard");
 	for (const r of scores) batch.zadd("leaderboard", r.total, r.user);
-	await batch.exec();
+	await batch.expire("leaderboard", 60).exec();
+}
+let cache: Redis | undefined;
+async function leaders() {
+	try {
+		cache ??= new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379", {
+			maxRetriesPerRequest: 1,
+			enableOfflineQueue: false,
+		});
+		const pairs = await cache.zrevrange("leaderboard", 0, 19, "WITHSCORES");
+		if (pairs.length)
+			return Array.from({ length: pairs.length / 2 }, (_, i) => ({
+				user: pairs[i * 2],
+				total: Number(pairs[i * 2 + 1]),
+			}));
+	} catch {
+		/* Redis is rebuildable. */
+	}
+	return (await ranks()).slice(0, 20);
 }
 export function analytics(api: Express, auth: RequestHandler) {
 	api.get("/markets/:id/candles", async (req, res) => {
@@ -85,7 +119,10 @@ export function analytics(api: Express, auth: RequestHandler) {
 		);
 	});
 	api.get("/me/stats", auth, async (_, res) => {
-		const scores = await performanceTable();
+		const [scores, top] = await Promise.all([
+			performanceTable(res.locals.id),
+			leaders(),
+		]);
 		const watches = (
 			await pool.query(
 				"select w.*,m.title,(select price from trades where market=m.id order by seq desc limit 1) as price from watches w join markets m on m.id=w.market where userid=$1",
@@ -95,7 +132,7 @@ export function analytics(api: Express, auth: RequestHandler) {
 		res.json({
 			watches,
 			me: scores.find((r) => r.user === res.locals.id),
-			top: scores.slice(0, 20).map((r) => ({ ...r, user: r.user.slice(0, 8) })),
+			top: top.map((r) => ({ ...r, user: r.user.slice(0, 8) })),
 		});
 	});
 	api.post("/me/watch", auth, async (req, res) => {

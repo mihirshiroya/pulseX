@@ -1,4 +1,4 @@
-import { performanceTable } from "../apps/api/analytics";
+import { performanceTable, ranks } from "../apps/api/analytics";
 import { tx, postTransaction, pool } from "../packages/db";
 import { settle, resolve } from "../apps/worker/settle";
 import { place } from "../apps/api/orders";
@@ -64,6 +64,9 @@ test("mint, transfer, burn, improvement, replay, close and payout", async () => 
 		await tx((c) => resolve(c, market, "YES", "test result"));
 	assert.equal(await balance(a), 545);
 	const scores = await performanceTable();
+	const board = await ranks();
+	for (const score of scores)
+		assert.equal(board.find((r) => r.user === score.user)?.total, score.total);
 	assert.deepEqual(scores, await performanceTable());
 	assert.equal(scores.find((r) => r.user === a)?.realized, 45);
 	assert.equal(
