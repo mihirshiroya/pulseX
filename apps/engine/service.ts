@@ -1,3 +1,4 @@
+import { instrument, record } from "../../packages/contracts/metrics";
 import { consume } from "../../packages/contracts/kafka";
 import { tx } from "../../packages/db";
 import { Book, type Order } from "./book";
@@ -16,6 +17,7 @@ export function execute(cmd: Command, offset: string) {
 		if (state && BigInt(offset) <= BigInt(state.offset)) return [];
 		const book = state ? Book.restore(state) : new Book();
 		const closed = state?.closed || false;
+		const start = performance.now();
 		const events = closed
 			? []
 			: cmd.type === "PlaceOrder"
@@ -23,10 +25,12 @@ export function execute(cmd: Command, offset: string) {
 				: cmd.type === "CancelOrder"
 					? book.cancel(cmd.id, cmd.userId)
 					: book.close();
+		const correlation = cmd.type === "PlaceOrder" ? cmd.id : String(command);
+		record("pulse_match_ms", performance.now() - start, correlation);
 		for (const e of events)
 			await c.query(
 				"insert into outbox(market,topic,payload) values($1,'engine.events',$2)",
-				[marketId, { ...e, marketId, correlation: command, timestamp }],
+				[marketId, { ...e, marketId, correlation, timestamp }],
 			);
 		await c.query(
 			"insert into snapshots values($1,$2) on conflict(market) do update set state=excluded.state",
@@ -42,4 +46,5 @@ export function execute(cmd: Command, offset: string) {
 		return events;
 	});
 }
+if (require.main === module) instrument(9465);
 if (require.main === module) consume("order.commands", execute);

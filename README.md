@@ -23,3 +23,7 @@ Set DATABASE_URL, BROKER, REDIS_URL, JWT_SECRET and GOOGLE_CLIENT_ID as needed. 
 ## Optional risk analysis
 
 In apps/ai install requirements.txt in a virtual environment, run `python -m unittest`, then `uvicorn main:app`. The admin report displays repeated counterparties and optional model outliers. Neither establishes account linkage or fraud. A null outlier list indicates service failure. Positions are capped at 2,000 per outcome including open purchases. Summaries use the rule, evidence and latest execution directly, without sending user data to a language model.
+
+## Observability
+
+On Linux run `docker compose -f ops/metrics.yaml up -d` with host networking. Open the PulseX dashboard in local Grafana (3100), backed by Prometheus (9090). The API, engine and gateway export OpenTelemetry metrics on 9464–9466. Match the order response X-Correlation-ID to JSON intake, matching and trade delivery records. Delivery measures database trade timestamp through gateway emission, excluding browser rendering. Coalescing can omit intermediate samples.

@@ -7,7 +7,7 @@ export function snapshot(id: string) {
 			await query(`select case when outcome='YES' then price else 100-price end as price,
 (action='BUY')=(outcome='YES') as bid,sum(qty-filled)::int as qty from orders where market=$1 and status='open' group by 1,2 order by 1`);
 		const trades = await query(
-			"select price,qty,seq,at,kind from trades where market=$1 order by seq desc limit 150",
+			"select price,qty,seq,at,kind,taker as correlation from trades where market=$1 order by seq desc limit 150",
 		);
 		const seq =
 			(await query("select max(seq) as seq from processed where market=$1"))[0]

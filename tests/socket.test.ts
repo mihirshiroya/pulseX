@@ -9,7 +9,7 @@ test("two gateways and reconnect", { timeout: 10000 }, async (t) => {
 	t.after(() => pub.disconnect());
 	const clients = await Promise.all(
 		[14901, 14902].map(async (port) => {
-			const g = await gateway(port);
+			const g = await gateway(port, id);
 			const s = io("http://127.0.0.1:" + port, { transports: ["websocket"] });
 			t.after(() => {
 				s.disconnect();
@@ -25,7 +25,7 @@ test("two gateways and reconnect", { timeout: 10000 }, async (t) => {
 			(s) => new Promise<{ seq: number }>((resolve) => s.once("book", resolve)),
 		);
 		await pub.publish(
-			"pulse",
+			id,
 			JSON.stringify({ room: "market:" + id, data: { seq } }),
 		);
 		for (const data of await Promise.all(received)) assert.equal(data.seq, seq);

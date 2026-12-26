@@ -1,3 +1,4 @@
+import { instrument } from "../../packages/contracts/metrics";
 import { risk } from "./risk";
 import { analytics } from "./analytics";
 import { snapshot } from "../realtime/snapshot";
@@ -257,5 +258,6 @@ export async function create() {
 	await app.init();
 	return app;
 }
+if (require.main === module) instrument(9464);
 if (require.main === module)
 	create().then((app) => app.listen(4000, "127.0.0.1"));

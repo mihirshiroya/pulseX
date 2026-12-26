@@ -1,3 +1,4 @@
+import { record } from "../../packages/contracts/metrics";
 import type { Express, RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
@@ -82,9 +83,14 @@ export function routes(api: Express, auth: RequestHandler) {
 		}),
 	);
 	api.post("/orders", async (req, res) => {
-		res.json(
-			await place(res.locals.id, req.get("Idempotency-Key") || "", req.body),
+		const start = performance.now();
+		const order = await place(
+			res.locals.id,
+			req.get("Idempotency-Key") || "",
+			req.body,
 		);
+		record("pulse_intake_ms", performance.now() - start, order.id);
+		res.set("X-Correlation-ID", order.id).json(order);
 	});
 	api.delete("/orders/:id", async (req, res) => {
 		const userId = res.locals.id,

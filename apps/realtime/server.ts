@@ -1,13 +1,23 @@
+import { instrument, record } from "../../packages/contracts/metrics";
 import Redis from "ioredis";
 import { Server } from "socket.io";
-export async function gateway(port: number) {
+export async function gateway(port: number, channel = "pulse") {
 	const io = new Server(port, {
 		cors: { origin: process.env.ORIGIN || "http://localhost:3000" },
 	});
 	const redis = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379");
-	await redis.subscribe("pulse");
+	await redis.subscribe(channel);
+	const reported = new Map<string, number>();
 	redis.on("message", (_, msg) => {
 		const { room, data } = JSON.parse(msg);
+		if (data?.trades?.[0] && reported.get(room) !== data.trades[0].seq) {
+			reported.set(room, data.trades[0].seq);
+			record(
+				"pulse_trade_gateway_ms",
+				Date.now() - Date.parse(data.trades[0].at),
+				data.trades[0].correlation,
+			);
+		}
 		io.to(room).emit(data ? "book" : "wallet", data);
 	});
 	io.on("connection", async (socket) => {
@@ -29,4 +39,11 @@ export async function gateway(port: number) {
 	});
 	return { io, redis };
 }
-if (require.main === module) gateway(Number(process.env.SOCKET_PORT || 4001));
+if (require.main === module) {
+	const meter = instrument(9466);
+	gateway(Number(process.env.SOCKET_PORT || 4001)).then(({ io }) =>
+		meter
+			.createObservableGauge("pulse_sockets")
+			.addCallback((r) => r.observe(io.engine.clientsCount)),
+	);
+}
