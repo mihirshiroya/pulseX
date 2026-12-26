@@ -18,13 +18,11 @@ type Market = {
 	status: string;
 	closes: string;
 };
-type Tick = { seq: number; price: number; qty: number; kind: string };
-type Snap = {
-	id: string;
-	seq: number;
-	trades: Tick[];
-	book: { bid: boolean; qty: number; price: number }[];
-};
+import {
+	advance,
+	type Snap,
+	type Delta,
+} from "../../../packages/contracts/live";
 type WalletData = {
 	balance: string;
 	positions: { market: string; outcome: string; qty: number }[];
@@ -126,11 +124,38 @@ export default function Home() {
 			transports: ["websocket"],
 		});
 		let active = true;
-		function update(d: Snap) {
-			if (active && d.id === id) set((old) => (old.seq > d.seq ? old : d));
+		let current = blank,
+			loading = false;
+		const pending: Delta[] = [];
+		function update(d: Delta) {
+			if (!active || d.id !== id) return;
+			if (loading) {
+				pending.push(d);
+				return;
+			}
+			const next = advance(current, d);
+			if (!next) {
+				load();
+				return;
+			}
+			current = next;
+			set(next);
 		}
-		function load() {
-			api("/markets/" + id + "/snapshot").then(update);
+		async function load() {
+			if (loading || !active) return;
+			loading = true;
+			try {
+				const fresh = await api("/markets/" + id + "/snapshot");
+				if (active && fresh.seq >= current.seq) {
+					current = fresh;
+					set(current);
+				}
+			} catch {
+				live(false);
+			} finally {
+				loading = false;
+				for (const d of pending.splice(0)) update(d);
+			}
 		}
 		load();
 		socket.on("connect", () => {

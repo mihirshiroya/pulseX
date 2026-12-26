@@ -33,3 +33,12 @@ test("two gateways and reconnect", { timeout: 10000 }, async (t) => {
 		await clients[0].emitWithAck("market:subscribe", id);
 	}
 });
+import { advance } from "../packages/contracts/live";
+test("delta replay, overlap and gap recovery", () => {
+	const tick = (seq: number) => ({ seq, price: 60, qty: 1, kind: "MINT" });
+	const old = { id: "a", seq: 2, trades: [tick(2)], book: [] };
+	const d = { ...old, base: 1, seq: 3, trades: [tick(3), tick(2)] };
+	assert.deepEqual(advance(old, d)?.trades, [tick(3), tick(2)]);
+	assert.equal(advance(old, { ...d, base: 4, seq: 5 }), undefined);
+	assert.equal(advance(old, { ...old, seq: 1 }), old);
+});
