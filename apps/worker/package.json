@@ -2,6 +2,7 @@
 	"name": "@pulse/worker",
 	"private": true,
 	"scripts": {
-		"dev": "tsx relay.ts"
+		"dev": "tsx relay.ts",
+		"settle": "tsx settle.ts"
 	}
 }

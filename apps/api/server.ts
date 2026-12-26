@@ -1,3 +1,4 @@
+import { resolve } from "../worker/settle";
 import { routes } from "./orders";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
@@ -165,7 +166,9 @@ export async function create() {
 			const { id, action } = req.params as Record<string, string>;
 			const result = await tx(async (c) => {
 				let row: Record<string, unknown> | undefined;
-				if (!id || action === "edit") {
+				if (action === "resolve")
+					row = await resolve(c, id, req.body.outcome, req.body.evidence);
+				else if (!id || action === "edit") {
 					const m = market.parse(req.body);
 					row = (
 						await c.query(
