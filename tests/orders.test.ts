@@ -1,0 +1,45 @@
+import { place } from "../apps/api/orders";
+import { tx, postTransaction, pool } from "../packages/db";
+import { relay } from "../apps/worker/relay";
+import test from "node:test";
+import assert from "node:assert/strict";
+test("duplicate intake, outbox rollback and closed market", async () => {
+	const user = crypto.randomUUID(),
+		market = crypto.randomUUID();
+	await tx(async (c) => {
+		await c.query("insert into users(id,email) values($1,$1)", [user]);
+		await postTransaction(c, "issuer", user, 100, "grant");
+		await c.query(
+			"insert into markets(id,title,rule,closes,status) values($1,'test','test',now()+interval '1 minute','active')",
+			[market],
+		);
+	});
+	const o = {
+		market,
+		action: "BUY",
+		outcome: "YES",
+		price: 50,
+		qty: 2,
+		tif: "GTC",
+	};
+	const rows = await Promise.all(
+		Array.from({ length: 10 }, () => place(user, "key", o)),
+	);
+	assert.equal(new Set(rows.map((r) => r.id)).size, 1);
+	await assert.rejects(
+		relay(async () => {
+			throw Error("disconnect");
+		}),
+		/disconnect/,
+	);
+	assert.equal(
+		(
+			await pool.query("select * from outbox where market=$1 and not sent", [
+				market,
+			])
+		).rowCount,
+		1,
+	);
+	await pool.query("update markets set status='paused' where id=$1", [market]);
+	await assert.rejects(place(user, "new", o));
+});

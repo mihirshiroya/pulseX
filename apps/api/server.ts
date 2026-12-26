@@ -1,3 +1,4 @@
+import { routes } from "./orders";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -191,6 +192,14 @@ export async function create() {
 				}
 				if (!row) throw Error();
 				await c.query(
+					"insert into outbox(market,topic,payload) values($1,$2,$3)",
+					[
+						row.id,
+						action === "close" ? "order.commands" : "market.events",
+						action === "close" ? { type: "CloseMarket" } : row,
+					],
+				);
+				await c.query(
 					"insert into audit(actor,action,details) values($1,$2,$3)",
 					[res.locals.id, action || "create", row],
 				);
@@ -199,6 +208,7 @@ export async function create() {
 			res.json(result);
 		},
 	);
+	routes(api, auth);
 	const errors: ErrorRequestHandler = (err, _req, res, _next) => {
 		res.status(400).json({
 			error:
