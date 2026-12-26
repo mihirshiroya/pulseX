@@ -6,6 +6,10 @@ import assert from "node:assert/strict";
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 assert.ok(["127.0.0.1", "localhost"].includes(db.host));
+const marketCount = Number(process.env.LOAD_MARKETS || 100);
+assert.ok(
+	Number.isInteger(marketCount) && marketCount >= 1 && marketCount <= 5000,
+);
 const seconds = Number(process.env.SECONDS_LOAD || 10),
 	orders = 500 * seconds;
 assert.ok(Number.isInteger(seconds) && seconds > 0 && seconds <= 60);
@@ -122,8 +126,8 @@ try {
 	await signup();
 	console.log("registered", users.length);
 	const result = await db.query(
-		"insert into markets(title,rule,closes,status) select 'Load '||i,$1,now()+interval '15 minutes','active' from generate_series(1,100) i returning id",
-		[run],
+		"insert into markets(title,rule,closes,status) select 'Load '||i,$1,now()+interval '15 minutes','active' from generate_series(1,$2) i returning id",
+		[run, marketCount],
 	);
 	markets.push(...result.rows.map((r) => r.id));
 	for (let i = 0; i < 5000; i += 100)
@@ -135,7 +139,8 @@ try {
 	const start = performance.now();
 	for (let i = 0; i < orders; i++) {
 		const slot = start + i * 2;
-		if (slot > performance.now()) await sleep(slot - performance.now());
+		const wait = slot - performance.now();
+		if (wait > 0) await sleep(wait);
 		delay.push(performance.now() - slot);
 		requests.push(submit(i));
 	}

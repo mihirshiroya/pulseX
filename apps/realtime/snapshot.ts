@@ -1,6 +1,9 @@
 import { pool } from "../../packages/db";
 // All fields come from one MVCC snapshot, even when settling concurrently.
-export async function snapshots(ids: string[]) {
+export async function snapshots(
+	ids: string[],
+	previous = new Map<string, number>(),
+) {
 	return (
 		await pool.query(
 			`
@@ -11,10 +14,10 @@ export async function snapshots(ids: string[]) {
  from orders where market=m.id and status='open' group by 1,2 order by 1
  ) level) as book,
  array(select to_jsonb(t) from (
- select price,qty,seq,at,kind,taker as correlation from trades where market=m.id order by seq desc limit 150
+ select price,qty,seq,at,kind,taker as correlation from trades where market=m.id and seq>m.previous order by seq desc limit 150
  ) t) as trades
- from unnest($1::text[]) m(id)`,
-			[ids],
+ from unnest($1::text[], $2::int[]) m(id,previous)`,
+			[ids, ids.map((id) => previous.get(id) ?? 0)],
 		)
 	).rows;
 }
