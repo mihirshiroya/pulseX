@@ -25,26 +25,5 @@ export async function postTransaction(
 ) {
 	if (!Number.isSafeInteger(n) || n <= 0 || from === to)
 		throw Error("invalid transfer");
-	const ids = [from, to].sort();
-	await c.query(
-		"insert into accounts select unnest($1::text[]) on conflict do nothing",
-		[ids],
-	);
-	const { rows } = await c.query(
-		"select * from accounts where id=any($1) order by id for update",
-		[ids],
-	);
-	if (
-		from !== "issuer" &&
-		BigInt(rows.find((r) => r.id === from).balance) < BigInt(n)
-	)
-		throw Error("insufficient credits");
-	await c.query(
-		"update accounts set balance=balance+case when id=$1 then -$3::bigint else $3::bigint end where id in ($1,$2)",
-		[from, to, n],
-	);
-	await c.query(
-		"insert into ledger(tx,account,amount,reason) values($1,$2,-$4::bigint,$5),($1,$3,$4::bigint,$5)",
-		[crypto.randomUUID(), from, to, n, reason],
-	);
+	await c.query("select post_transaction($1,$2,$3,$4)", [from, to, n, reason]);
 }

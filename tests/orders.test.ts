@@ -43,3 +43,43 @@ test("duplicate intake, outbox rollback and closed market", async () => {
 	await pool.query("update markets set status='paused' where id=$1", [market]);
 	await assert.rejects(place(user, "new", o));
 });
+test("competing keys, mismatched retries and failed holds roll back", async () => {
+	const user = crypto.randomUUID(),
+		market = crypto.randomUUID();
+	await tx(async (c) => {
+		await c.query("insert into users(id,email) values($1,$1)", [user]);
+		await postTransaction(c, "issuer", user, 25, "grant");
+		await c.query(
+			"insert into markets(id,title,rule,closes,status) values($1,'load','test',now()+interval '1 minute','active')",
+			[market],
+		);
+	});
+	const order = {
+		market,
+		action: "BUY",
+		outcome: "YES",
+		price: 1,
+		qty: 1,
+		tif: "GTC",
+	};
+	const results = await Promise.allSettled(
+		Array.from({ length: 100 }, (_, i) => place(user, String(i), order)),
+	);
+	assert.equal(results.filter((r) => r.status === "fulfilled").length, 25);
+	const row = (
+		await pool.query("select key from orders where userid=$1", [user])
+	).rows[0];
+	await assert.rejects(
+		place(user, row.key, { ...order, price: 2 }),
+		/key conflict/,
+	);
+	for (const table of ["orders", "outbox"])
+		assert.equal(
+			(
+				await pool.query("select * from " + table + " where market=$1", [
+					market,
+				])
+			).rowCount,
+			25,
+		);
+});
