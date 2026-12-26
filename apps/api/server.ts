@@ -1,3 +1,4 @@
+import { analytics } from "./analytics";
 import { snapshot } from "../realtime/snapshot";
 import { resolve } from "../worker/settle";
 import { routes } from "./orders";
@@ -213,6 +214,7 @@ export async function create() {
 		},
 	);
 	routes(api, auth);
+	analytics(api, auth);
 	api.get("/markets/:id/snapshot", async (req, res) => {
 		res.json(await snapshot(req.params.id));
 	});

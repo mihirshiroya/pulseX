@@ -51,6 +51,11 @@ export default function Home() {
 		[ledger, history] = useState<
 			{ tx: string; reason: string; amount: string }[]
 		>([]);
+	const [stats, statsSet] = useState<{
+		top: { user: string; total: number }[];
+		me?: { realized: number; unrealized: number };
+		watches: { market: string; title: string; target: number; price: number }[];
+	}>();
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
 		[side, pick] = useState("YES"),
@@ -85,6 +90,7 @@ export default function Home() {
 		select((current) => current || list[0]?.id || "");
 	}
 	async function sync() {
+		if (token) statsSet(await api("/me/stats"));
 		if (token) {
 			account(await api("/me/portfolio"));
 			history(await api("/me/ledger"));
@@ -172,6 +178,7 @@ export default function Home() {
 							"Markets",
 							"Portfolio",
 							"History",
+							"Leaderboard",
 							...(user?.role === "admin" ? ["Admin"] : []),
 						].map((p) => (
 							<button
@@ -209,6 +216,13 @@ export default function Home() {
 						{msg} ×
 					</button>
 				)}
+				{stats?.watches
+					.filter((w) => w.price >= w.target)
+					.map((w) => (
+						<p key={w.market}>
+							Alert · {w.title} reached {w.target} cr
+						</p>
+					))}
 				{page === "Markets" ? (
 					<>
 						<section className="tiles">
@@ -288,6 +302,27 @@ export default function Home() {
 											)}
 										</svg>
 										<p>{market.rule}</p>
+										{user && (
+											<button
+												type="button"
+												onClick={() =>
+													run(async () => {
+														const value = prompt(
+															"YES target 1–99, blank to remove",
+														);
+														if (value !== null) {
+															await api("/me/watch", {
+																market: id,
+																target: value ? Number(value) : null,
+															});
+															await sync();
+														}
+													})
+												}
+											>
+												Watch price
+											</button>
+										)}
 									</article>
 									<div className="split">
 										<article>
@@ -432,6 +467,16 @@ export default function Home() {
 							</button>
 						</form>
 					</article>
+				) : page === "Leaderboard" ? (
+					<article>
+						<h3>Profit and loss · credits</h3>
+						{stats?.top.map((r) => (
+							<div className="row" key={r.user}>
+								{r.user}
+								<b>{r.total}</b>
+							</div>
+						))}
+					</article>
 				) : page === "History" ? (
 					<article>
 						{ledger.map((l) => (
@@ -489,6 +534,15 @@ export default function Home() {
 				) : (
 					<article>
 						<h2>{user.email}</h2>
+						<p>
+							Realized {stats?.me?.realized.toFixed(2) ?? 0} · Unrealized{" "}
+							{stats?.me?.unrealized.toFixed(2) ?? 0}
+						</p>
+						{stats?.watches.map((w) => (
+							<p key={w.market}>
+								{w.title} · target {w.target}
+							</p>
+						))}
 						<h3>Positions</h3>
 						{wallet?.positions.map((p) => (
 							<div className="row" key={p.market + p.outcome}>

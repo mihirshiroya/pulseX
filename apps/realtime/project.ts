@@ -1,3 +1,4 @@
+import { rebuild } from "../api/analytics";
 import Redis from "ioredis";
 import { pool } from "../../packages/db";
 import { snapshot } from "./snapshot";
@@ -5,6 +6,7 @@ async function main() {
 	const redis = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379", {
 		maxRetriesPerRequest: 1,
 	});
+	setInterval(() => rebuild(redis).catch(console.error), 15000);
 	const listener = await pool.connect();
 	const dirty = new Set<string>();
 	listener.on("notification", (e) => {
