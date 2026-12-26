@@ -1,0 +1,524 @@
+"use client";
+import { useEffect, useState } from "react";
+import {
+	Activity,
+	ArrowUpRight,
+	ChevronRight,
+	Radio,
+	Wallet,
+	Orbit,
+	Trophy,
+	ChartNoAxesCombined,
+} from "lucide-react";
+import { io } from "socket.io-client";
+type Market = {
+	id: string;
+	title: string;
+	rule: string;
+	status: string;
+	closes: string;
+};
+type Tick = { seq: number; price: number; qty: number; kind: string };
+type Snap = {
+	id: string;
+	seq: number;
+	trades: Tick[];
+	book: { bid: boolean; qty: number; price: number }[];
+};
+type WalletData = {
+	balance: string;
+	positions: { market: string; outcome: string; qty: number }[];
+	orders: {
+		id: string;
+		status: string;
+		outcome: string;
+		price: number;
+		qty: number;
+		filled: number;
+	}[];
+};
+const blank: Snap = { id: "", seq: 0, trades: [], book: [] };
+export default function Home() {
+	const [markets, setMarkets] = useState<Market[]>([]),
+		[id, select] = useState(""),
+		[data, set] = useState(blank);
+	const [user, login] = useState<{
+			token: string;
+			email: string;
+			role: string;
+		}>(),
+		[wallet, account] = useState<WalletData>(),
+		[ledger, history] = useState<
+			{ tx: string; reason: string; amount: string }[]
+		>([]);
+	const [page, show] = useState("Markets"),
+		[msg, tell] = useState(""),
+		[side, pick] = useState("YES"),
+		[price, limit] = useState(50),
+		[qty, size] = useState(1),
+		[online, live] = useState(false);
+	const market = markets.find((m) => m.id === id);
+	const token = user?.token;
+	async function api(
+		path: string,
+		body?: object,
+		method = body ? "POST" : "GET",
+	) {
+		const response = await fetch(path, {
+			method,
+			headers: {
+				authorization: "Bearer " + token,
+				"Content-Type": "application/json",
+				"Idempotency-Key": crypto.randomUUID(),
+			},
+			body: body ? JSON.stringify(body) : undefined,
+		});
+		if (!response.ok)
+			throw Error("Check your inputs, market status and available balance.");
+		return response.status === 202 ? null : response.json();
+	}
+	async function refresh() {
+		const list: Market[] = await api(
+			user?.role === "admin" ? "/admin/markets" : "/markets",
+		);
+		setMarkets(list);
+		select((current) => current || list[0]?.id || "");
+	}
+	async function sync() {
+		if (token) {
+			account(await api("/me/portfolio"));
+			history(await api("/me/ledger"));
+		}
+	}
+	useEffect(() => {
+		function rotate() {
+			api("/auth/refresh", {})
+				.then(login)
+				.catch(() => {});
+		}
+		rotate();
+		const timer = setInterval(rotate, 480000);
+		return () => clearInterval(timer);
+	}, []);
+	useEffect(() => {
+		refresh();
+		sync();
+		const timer = setInterval(() => {
+			refresh();
+			sync();
+		}, 10000);
+		return () => clearInterval(timer);
+	}, [token]);
+	useEffect(() => {
+		set(blank);
+		if (!id) return;
+		const socket = io({ auth: { token }, transports: ["websocket"] });
+		let active = true;
+		function update(d: Snap) {
+			if (active && d.id === id) set((old) => (old.seq > d.seq ? old : d));
+		}
+		function load() {
+			api("/markets/" + id + "/snapshot").then(update);
+		}
+		load();
+		socket.on("connect", () => {
+			live(true);
+			socket.emit("market:subscribe", id, load);
+			sync();
+		});
+		socket.on("disconnect", () => live(false));
+		socket.on("book", update);
+		socket.on("wallet", sync);
+		const timer = setInterval(load, 10000);
+		return () => {
+			active = false;
+			socket.disconnect();
+			clearInterval(timer);
+		};
+	}, [id, token]);
+	const points = data.trades.slice().reverse(),
+		last = points.at(-1)?.price;
+	const line = points
+		.map((p, i) =>
+			[(i * 600) / Math.max(1, points.length - 1), 200 - p.price * 2].join(","),
+		)
+		.join(" ");
+	const field = (name: string) => (
+		<input
+			required
+			name={name}
+			placeholder={name}
+			type={name === "password" ? "password" : "text"}
+		/>
+	);
+	async function run(fn: () => Promise<void>) {
+		tell("");
+		try {
+			await fn();
+		} catch (e) {
+			tell(String(e));
+		}
+	}
+	return (
+		<>
+			<header>
+				<div className="wrap bar">
+					<strong>
+						<Activity />
+						Pulse<span>X</span>
+					</strong>
+					<nav>
+						{[
+							"Markets",
+							"Portfolio",
+							"History",
+							...(user?.role === "admin" ? ["Admin"] : []),
+						].map((p) => (
+							<button
+								type="button"
+								key={p}
+								className={page === p ? "selected" : ""}
+								onClick={() => show(p)}
+							>
+								{p}
+							</button>
+						))}
+					</nav>
+					<button
+						type="button"
+						className="mint"
+						onClick={() => show(user ? "Portfolio" : "Account")}
+					>
+						<Wallet size={16} />
+						{wallet
+							? Number(wallet.balance).toLocaleString() + " cr"
+							: "Sign in"}
+					</button>
+				</div>
+			</header>
+			<main className="wrap">
+				<div className="bar">
+					<h1>{page}</h1>
+					<small>
+						<Radio size={15} /> {online ? "Live" : "Connecting"} · Simulated
+						activity
+					</small>
+				</div>
+				{msg && (
+					<button type="button" className="notice" onClick={() => tell("")}>
+						{msg} ×
+					</button>
+				)}
+				{page === "Markets" ? (
+					<>
+						<section className="tiles">
+							{markets.map((m, i) => {
+								const Icon = [Trophy, ChartNoAxesCombined, Orbit][i % 3];
+								return (
+									<button
+										type="button"
+										className={id === m.id ? "tile current" : "tile"}
+										key={m.id}
+										onClick={() => {
+											select(m.id);
+											tell("");
+										}}
+									>
+										<Icon />
+										<b>{m.title}</b>
+										<ChevronRight size={16} />
+									</button>
+								);
+							})}
+						</section>
+						{market ? (
+							<div className="grid">
+								<section>
+									<article>
+										<small>
+											{market.status.toUpperCase()} · CLOSES{" "}
+											{new Date(market.closes).toLocaleDateString()}
+										</small>
+										<h2>{market.title}</h2>
+										<div className="quote">
+											{last ?? "—"}% <small>YES probability</small>
+										</div>
+										<svg viewBox="0 0 640 210" role="img">
+											<title>Recent YES execution prices</title>
+											<defs>
+												<linearGradient id="fade" x2="0" y2="1">
+													<stop stopColor="#51e5b1" stopOpacity=".35" />
+													<stop
+														offset="1"
+														stopColor="#51e5b1"
+														stopOpacity="0"
+													/>
+												</linearGradient>
+											</defs>
+											{[0, 25, 50, 75, 100].map((n) => (
+												<g key={n}>
+													<path
+														d={"M0 " + (200 - n * 2) + "h600"}
+														stroke="#303943"
+														strokeDasharray="4"
+													/>
+													<text
+														x="609"
+														y={205 - n * 2}
+														fontSize="12"
+														fill="#84939e"
+													>
+														{n}%
+													</text>
+												</g>
+											))}
+											{points.length > 1 && (
+												<>
+													<polygon
+														points={"0,200 " + line + " 600,200"}
+														fill="url(#fade)"
+													/>
+													<polyline
+														points={line}
+														stroke="#51e5b1"
+														strokeWidth="3"
+														fill="none"
+													/>
+												</>
+											)}
+										</svg>
+										<p>{market.rule}</p>
+									</article>
+									<div className="split">
+										<article>
+											<h3>Order book</h3>
+											{data.book
+												.slice()
+												.sort((a, b) => b.price - a.price)
+												.map((r) => (
+													<div className="row" key={String(r.bid) + r.price}>
+														<span className={r.bid ? "yes" : "no"}>
+															{r.bid ? "Bid" : "Ask"} · {r.price} cr
+														</span>
+														{r.qty} shares
+													</div>
+												))}
+										</article>
+										<article>
+											<h3>Latest trades</h3>
+											{data.trades.slice(0, 6).map((t) => (
+												<div className="row" key={t.seq}>
+													{t.kind} · {t.qty}
+													<span>{t.price} cr</span>
+												</div>
+											))}
+										</article>
+									</div>
+								</section>
+								<article>
+									<h3>Order ticket</h3>
+									<form
+										onSubmit={(e) => {
+											e.preventDefault();
+											if (!user) {
+												show("Account");
+												return;
+											}
+											const values = Object.fromEntries(
+												new FormData(e.currentTarget),
+											);
+											run(async () => {
+												await api("/orders", {
+													...values,
+													market: id,
+													price,
+													qty,
+													outcome: side,
+												});
+												tell("Order submitted");
+												await sync();
+											});
+										}}
+									>
+										<div className="split">
+											{["YES", "NO"].map((s) => (
+												<button
+													type="button"
+													key={s}
+													className={side === s ? s.toLowerCase() : ""}
+													onClick={() => pick(s)}
+												>
+													{s}
+												</button>
+											))}
+										</div>
+										<label>
+											Action
+											<select name="action">
+												<option>BUY</option>
+												<option>SELL</option>
+											</select>
+										</label>
+										<label>
+											Limit price
+											<input
+												required
+												type="number"
+												min="1"
+												max="99"
+												value={price}
+												onChange={(e) => limit(+e.target.value)}
+											/>
+										</label>
+										<label>
+											Shares
+											<input
+												required
+												type="number"
+												min="1"
+												max="1000"
+												value={qty}
+												onChange={(e) => size(+e.target.value)}
+											/>
+										</label>
+										<label>
+											Time in force
+											<select name="tif">
+												<option>GTC</option>
+												<option>IOC</option>
+												<option>FOK</option>
+											</select>
+										</label>
+										<div className="row">
+											Order value<b>{price * qty} cr</b>
+										</div>
+										<button type="submit" className="mint">
+											{user ? "Place order" : "Sign in to trade"}
+											<ArrowUpRight size={18} />
+										</button>
+									</form>
+									<p>Virtual credits only · No cash value</p>
+								</article>
+							</div>
+						) : (
+							<article>No published markets yet.</article>
+						)}
+					</>
+				) : !user ? (
+					<article className="compact">
+						<h2>Join PulseX</h2>
+						<p>Start with 10,000 virtual credits.</p>
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								const values = Object.fromEntries(
+									new FormData(e.currentTarget),
+								);
+								const action = (e.nativeEvent as SubmitEvent).submitter?.id;
+								run(async () => {
+									login(await api("/auth/" + action, values));
+									show("Markets");
+								});
+							}}
+						>
+							{field("email")}
+							{field("password")}
+							<small>Use at least 10 characters</small>
+							<button type="submit" id="register" className="mint">
+								Create account
+							</button>
+							<button type="submit" id="login">
+								Sign in
+							</button>
+						</form>
+					</article>
+				) : page === "History" ? (
+					<article>
+						{ledger.map((l) => (
+							<div key={l.tx} className="row">
+								{l.reason}
+								<b>{l.amount} cr</b>
+							</div>
+						))}
+					</article>
+				) : page === "Admin" ? (
+					<article>
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								const f = Object.fromEntries(new FormData(e.currentTarget));
+								run(async () => {
+									await api("/admin/markets", f);
+									await refresh();
+								});
+							}}
+						>
+							{field("title")}
+							{field("rule")}
+							{field("closes")}
+							<button type="submit">Create draft</button>
+						</form>
+						{markets.map((m) => (
+							<div className="row" key={m.id}>
+								{m.title} · {m.status}
+								{["publish", "pause", "close", "resolve"].map((a) => (
+									<button
+										type="button"
+										key={a}
+										onClick={() =>
+											run(async () => {
+												await api(
+													"/admin/markets/" + m.id + "/" + a,
+													a === "resolve"
+														? {
+																outcome: prompt("YES, NO or VOID"),
+																evidence: prompt("Evidence"),
+															}
+														: {},
+												);
+												await refresh();
+											})
+										}
+									>
+										{a}
+									</button>
+								))}
+							</div>
+						))}
+					</article>
+				) : (
+					<article>
+						<h2>{user.email}</h2>
+						<h3>Positions</h3>
+						{wallet?.positions.map((p) => (
+							<div className="row" key={p.market + p.outcome}>
+								{markets.find((m) => m.id === p.market)?.title}
+								<b>
+									{p.qty} {p.outcome}
+								</b>
+							</div>
+						))}
+						<h3>Orders</h3>
+						{wallet?.orders.map((o) => (
+							<div key={o.id} className="row">
+								{o.outcome} @ {o.price} · {o.filled}/{o.qty} · {o.status}
+								{o.status === "open" && (
+									<button
+										type="button"
+										onClick={() =>
+											run(async () => {
+												await api("/orders/" + o.id, undefined, "DELETE");
+											})
+										}
+									>
+										Cancel
+									</button>
+								)}
+							</div>
+						))}
+					</article>
+				)}
+			</main>
+		</>
+	);
+}

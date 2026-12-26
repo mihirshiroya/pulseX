@@ -1,4 +1,7 @@
 {
 	"name": "@pulse/web",
-	"private": true
+	"private": true,
+	"scripts": {
+		"dev": "next dev --webpack"
+	}
 }

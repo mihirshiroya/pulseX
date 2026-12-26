@@ -11,3 +11,11 @@ Run pnpm lint, pnpm check and pnpm test from the root. Use isolated local servic
 100k seeded buy orders, Node v24.22.3 matching p99 ms 0.021100000000046748
 
 Void markets pay 50 credits on each side from escrow. Resolution requires the settled close marker.
+
+## Local demo
+
+After the API and consumers start, launch `pnpm bot` in another terminal to seed three fictional markets and quote through the API until demo funds run out. Restart to create fresh bot accounts. Use localhost port 3000. For admin access register a local account and promote its ID in PostgreSQL, then sign in again. Never give a public self-registration endpoint an automatic admin role.
+
+Run `pnpm exec playwright test tests/browser.spec.ts` against running services with Playwright Chromium installed or set CHROMIUM to the browser executable. This creates demo accounts and a paused market. Unit and integration tests use temporary schemas in TEST_DATABASE_URL. Use a dedicated database and broker for development.
+
+Set DATABASE_URL, BROKER, REDIS_URL, JWT_SECRET and GOOGLE_CLIENT_ID as needed. The API generates an ephemeral signing key by default. Use a persistent random signing secret for shared deployments. The Google endpoint accepts a verified Google ID credential. The SQL migrations run via pg. The Prisma schema is a partial mapping for inspection, not the migration authority.
