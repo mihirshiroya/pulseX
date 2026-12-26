@@ -131,4 +131,7 @@ export async function resolve(
 		)
 	).rows[0];
 }
-if (require.main === module) consume("engine.events", settle);
+if (require.main === module)
+	consume<Parameters<typeof settle>[0]>("engine.events", async (items) => {
+		for (const { event } of items) await settle(event);
+	});
