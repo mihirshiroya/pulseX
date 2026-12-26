@@ -1,0 +1,96 @@
+datasource db {
+ provider = "postgresql"
+ url = env("DATABASE_URL")
+}
+model accounts {
+id String @id
+balance BigInt  @default(dbgenerated())
+}
+model audit {
+id Int @id @default(dbgenerated())
+actor String?
+action String?
+details Json?
+at DateTime?  @default(dbgenerated()) @db.Timestamptz(6)
+}
+model ledger {
+tx String
+account String
+amount BigInt
+reason String
+at DateTime?  @default(dbgenerated()) @db.Timestamptz(6)
+@@id([tx,account])
+}
+model markets {
+id String @id @default(dbgenerated())
+title String
+rule String
+closes DateTime   @db.Timestamptz(6)
+status String  @default(dbgenerated())
+outcome String?
+evidence String?
+drained Boolean  @default(dbgenerated())
+}
+model migrations {
+id String @id
+}
+model orders {
+id String @id @default(dbgenerated())
+userid String
+market String
+key String
+action String
+outcome String
+price Int
+qty Int
+filled Int  @default(dbgenerated())
+tif String
+status String  @default(dbgenerated())
+}
+model outbox {
+id Int @id @default(dbgenerated())
+market String
+topic String
+payload Json
+sent Boolean  @default(dbgenerated())
+at DateTime  @default(dbgenerated()) @db.Timestamptz(6)
+}
+model positions {
+userid String
+market String
+outcome String
+qty Int  @default(dbgenerated())
+reserved Int  @default(dbgenerated())
+@@id([userid,market,outcome])
+}
+model processed {
+market String
+seq Int
+@@id([market,seq])
+}
+model sessions {
+hash String @id
+userid String
+expires DateTime   @db.Timestamptz(6)
+}
+model snapshots {
+market String @id
+state Json
+}
+model trades {
+market String
+seq Int
+kind String
+price Int
+qty Int
+maker String?
+taker String?
+at DateTime?  @default(dbgenerated()) @db.Timestamptz(6)
+@@id([market,seq])
+}
+model users {
+id String @id @default(dbgenerated())
+email String
+password String?
+role String  @default(dbgenerated())
+}
