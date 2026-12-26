@@ -1,0 +1,11 @@
+services:
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: pulse, POSTGRES_PASSWORD: dev, POSTGRES_DB: pulse }
+    ports: ["127.0.0.1:5432:5432"]
+  redis:
+    image: redis:8
+    ports: ["127.0.0.1:6379:6379"]
+  kafka:
+    image: apache/kafka:4.0.0
+    ports: ["127.0.0.1:9092:9092"]
