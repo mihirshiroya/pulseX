@@ -27,3 +27,18 @@ In apps/ai install requirements.txt in a virtual environment, run `python -m uni
 ## Observability
 
 On Linux run `docker compose -f ops/metrics.yaml up -d` with host networking. Open the PulseX dashboard in local Grafana (3100), backed by Prometheus (9090). The API, engine and gateway export OpenTelemetry metrics on 9464–9466. Match the order response X-Correlation-ID to JSON intake, matching and trade delivery records. Delivery measures database trade timestamp through gateway emission, excluding browser rendering. Coalescing can omit intermediate samples.
+
+## Measurements
+
+Local Linux cloud instance, 4 CPU quota (Xeon Platinum 8573C), 32 GiB memory limit, Node 24.22.3, PostgreSQL 17, Redis 8 and Kafka 4 on the same machine. Run `pnpm exec tsx apps/engine/bench.ts` for the pure book. Run `k6 run load/smoke.js` with an active simulated market on an isolated stack.
+
+| Check | Observed | Target |
+|---|---:|---:|
+| Matching, seeded 100k, p99 | 0.0211 ms | <5 ms |
+| HTTP order p95, k6 1.4.2 | 195.85 ms | <100 ms |
+| Accepted IOC orders (5 VUs sharing one wallet) | 100/100 | 100% |
+| Concurrent Socket.IO subscriptions, 5 seconds | 25/25 | 5,000 at scale |
+
+The k6 latency threshold failed. This is a small contention test with one-credit, one-share IOC buys, not a throughput or browser benchmark. Requests serialize on a user lock and a market lock. Profile database wait times, consolidate reservation queries, index open orders and unsent events, then compare independent wallets before increasing load. The engine rewrites a growing JSON snapshot on each command. Move to periodic checkpoints with replay before attempting 500 orders/s. Trade-to-browser p95 remains unmeasured.
+
+For failure drills use a disposable Compose stack. Stop Redis, restart Kafka and start Redis again during bot activity. Wait for both consumers to rejoin. Kill the engine process and restart pnpm dev if Turbo exits. Stop bots and wait for the queue to drain. Run `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pulse pulse < load/verify.sql` against the selected demo database. The checks compare wallet balances, escrow, both sides of every pair, fills and event sequences.
