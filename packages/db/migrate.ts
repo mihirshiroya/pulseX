@@ -3,7 +3,7 @@ import { tx } from "./index";
 tx(async (c) => {
 	await c.query("select pg_advisory_xact_lock(123)");
 	await c.query("create table if not exists migrations(id text primary key)");
-	for (const id of ["001", "002", "003", "004", "005"]) {
+	for (const id of ["001", "002", "003", "004", "005", "006"]) {
 		if (
 			(
 				await c.query(

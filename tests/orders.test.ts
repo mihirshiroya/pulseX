@@ -104,3 +104,28 @@ test("competing keys, mismatched retries and failed holds roll back", async () =
 			25,
 		);
 });
+test("settlement foreign key checks do not stall unrelated reservations", async () => {
+	const user = crypto.randomUUID(),
+		market = crypto.randomUUID();
+	await tx(async (c) => {
+		await c.query("insert into users(id,email) values($1,$1)", [user]);
+		await postTransaction(c, "issuer", user, 100, "grant");
+		await c.query(
+			"insert into markets(id,title,rule,closes,status) values($1,'concurrency','test',now()+interval '1 hour','active')",
+			[market],
+		);
+	});
+	await tx(async (c) => {
+		await c.query(
+			"insert into positions(userid,market,outcome) values($1,$2,'NO')",
+			[user, market],
+		);
+		await tx(async (other) => {
+			await other.query("set local lock_timeout='1s'");
+			await other.query(
+				"select * from accept_order($1,'other',$2,'BUY','YES',50,1,'GTC')",
+				[user, market],
+			);
+		});
+	});
+});
