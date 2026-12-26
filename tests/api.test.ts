@@ -42,3 +42,37 @@ test("rotation, role and lifecycle", async (t) => {
 	assert.equal((await post(path + "/publish")).status, 200);
 	assert.equal((await post(path + "/pause")).status, 200);
 });
+test("Google identity binds verified subject and logout invalidates refresh", async (t) => {
+	const previous = process.env.GOOGLE_CLIENT_ID;
+	process.env.GOOGLE_CLIENT_ID = "local-test";
+	const email = crypto.randomUUID() + "@example.org";
+	const app = await create(async (sub, aud) => ({
+		sub,
+		aud,
+		iss: "accounts.google.com",
+		iat: 0,
+		exp: 1,
+		email,
+		email_verified: sub !== "unverified",
+	}));
+	await app.listen(0, "127.0.0.1");
+	t.after(async () => {
+		await app.close();
+		if (previous === undefined) delete process.env.GOOGLE_CLIENT_ID;
+		else process.env.GOOGLE_CLIENT_ID = previous;
+	});
+	const url = await app.getUrl();
+	const post = (path: string, credential = "", cookie = "") =>
+		fetch(url + "/auth/" + path, {
+			method: "POST",
+			headers: { cookie, "content-type": "application/json" },
+			body: JSON.stringify({ credential }),
+		});
+	assert.equal((await post("google", "unverified")).status, 400);
+	const user = await post("google", "subject");
+	assert.equal(user.status, 200);
+	assert.equal((await post("google", "different")).status, 400);
+	const cookie = user.headers.get("set-cookie")?.split(";")[0];
+	assert.equal((await post("logout", "", cookie)).status, 200);
+	assert.equal((await post("refresh", "", cookie)).status, 400);
+});

@@ -47,14 +47,40 @@ const market = z.object({
 	rule: z.string().trim().min(4).max(500),
 	closes: z.iso.datetime(),
 });
-export async function create() {
+async function verifyGoogle(idToken: string, audience: string) {
+	return (
+		await new OAuth2Client().verifyIdToken({ idToken, audience })
+	).getPayload();
+}
+export async function create(verify = verifyGoogle) {
 	const app = await NestFactory.create(App, { logger: false });
 	const api: Express = app.getHttpAdapter().getInstance();
 	api.use(express.json({ limit: "16kb" }));
 	api.use("/auth", rateLimit({ limit: 30, windowMs: 60000 }));
+	api.get("/auth/config", (_, res) => {
+		res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null });
+	});
+	api.post("/auth/logout", async (req, res) => {
+		const cookie =
+			req.headers.cookie?.match(/(?:^|; )refresh=([a-f0-9]+)/)?.[1] || "";
+		await pool.query("delete from sessions where hash=$1", [hash(cookie)]);
+		res.clearCookie("refresh", { path: "/auth" }).json({});
+	});
 	api.post("/auth/:method", async (req, res) => {
 		const method = req.params.method;
 		const token = randomBytes(32).toString("hex");
+		const google =
+			method === "google" && process.env.GOOGLE_CLIENT_ID
+				? await verify(
+						z.string().min(1).parse(req.body.credential),
+						process.env.GOOGLE_CLIENT_ID,
+					)
+				: undefined;
+		if (
+			method === "google" &&
+			(!google?.email_verified || !google.email || !google.sub)
+		)
+			throw Error();
 		const user = await tx(async (c) => {
 			let id: string;
 			if (method === "refresh") {
@@ -69,15 +95,8 @@ export async function create() {
 			} else {
 				let email: string,
 					password: string | null = null;
-				if (method === "google" && process.env.GOOGLE_CLIENT_ID) {
-					const data = (
-						await new OAuth2Client().verifyIdToken({
-							idToken: req.body.credential,
-							audience: process.env.GOOGLE_CLIENT_ID,
-						})
-					).getPayload();
-					if (!data?.email_verified || !data.email) throw Error();
-					email = data.email.toLowerCase();
+				if (google?.email) {
+					email = google.email.toLowerCase();
 				} else {
 					const input = credentials.parse(req.body);
 					email = input.email;
@@ -96,13 +115,14 @@ export async function create() {
 						throw Error();
 					id = existing.id;
 				} else if (method === "google" && existing) {
-					if (existing.password) throw Error();
+					if (existing.password || existing.google_sub !== google?.sub)
+						throw Error();
 					id = existing.id;
 				} else {
 					id = (
 						await c.query(
-							"insert into users(email,password) values($1,$2) returning id",
-							[email, password],
+							"insert into users(email,password,google_sub) values($1,$2,$3) returning id",
+							[email, password, google?.sub],
 						)
 					).rows[0].id;
 					await postTransaction(c, "issuer", id, 10000, "signup");

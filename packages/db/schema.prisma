@@ -90,6 +90,7 @@ at DateTime?  @default(dbgenerated()) @db.Timestamptz(6)
 @@id([market,seq])
 }
 model users {
+google_sub String? @unique
 id String @id @default(dbgenerated())
 email String @unique
 password String?

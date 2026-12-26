@@ -1,4 +1,5 @@
 "use client";
+import { GoogleLogin } from "./google";
 import { useEffect, useState } from "react";
 import {
 	Activity,
@@ -473,6 +474,14 @@ export default function Home() {
 				) : !user ? (
 					<article className="compact">
 						<h2>Join PulseX</h2>
+						<GoogleLogin
+							accept={(credential) =>
+								run(async () => {
+									login(await api("/auth/google", { credential }));
+									show("Markets");
+								})
+							}
+						/>
 						<p>Start with 10,000 virtual credits.</p>
 						<form
 							onSubmit={(e) => {
@@ -586,6 +595,17 @@ export default function Home() {
 				) : (
 					<article>
 						<h2>{user.email}</h2>
+						<button
+							type="button"
+							onClick={() =>
+								run(async () => {
+									await api("/auth/logout", {});
+									location.reload();
+								})
+							}
+						>
+							Sign out
+						</button>
 						<p>
 							Realized {stats?.me?.realized.toFixed(2) ?? 0} · Unrealized{" "}
 							{stats?.me?.unrealized.toFixed(2) ?? 0}
