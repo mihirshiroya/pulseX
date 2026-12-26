@@ -1,4 +1,7 @@
 {
 	"name": "@pulse/api",
-	"private": true
+	"private": true,
+	"scripts": {
+		"dev": "tsx server.ts"
+	}
 }
