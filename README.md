@@ -1,5 +1,7 @@
 # PulseX
 
+[Trader tools research and checklist](docs/trader-tools.md)
+
 [Watch the three-minute walkthrough](docs/demo.mp4) · [Verification record and release gates](PROGRESS.md)
 
 Prediction market simulator with fictional credits only. No deposits, withdrawals, transfers between wallets, prizes or redemption. Seek legal advice before any public launch.
