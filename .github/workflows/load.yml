@@ -35,10 +35,7 @@ jobs:
         run: |
           set -eo pipefail
           ulimit -n 16384
-          node -v
-          nproc
-          lscpu | grep 'Model name'
-          free -h
+          echo "::notice::Host $(node -v) $(nproc) CPUs $(lscpu | grep 'Model name' | head -1) $(free -m | awk '/^Mem:/ {print $2}') MiB"
           docker compose exec -T postgres createdb -U pulse pulse_soak
           pnpm exec bash ops/start.sh > "$RUNNER_TEMP/pulse.log" 2>&1 &
           stack=$!
@@ -46,5 +43,15 @@ jobs:
           curl --retry 40 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:3000/markets > /dev/null
           status=0
           node load/scale.mjs | tee "$RUNNER_TEMP/results" || status=$?
+          # Make aggregates accessible via the Checks API even if log storage is unavailable.
+          aggregates=""
+          while read -r line; do
+            case "$line" in
+              '{"window":'*|'{"seconds":'*|'{"totals":'*|'{"browserSamples":'*)
+                aggregates+=" $line" ;;
+            esac
+          done < "$RUNNER_TEMP/results"
+          echo "::notice::Result$aggregates"
           docker compose exec -T postgres psql -U pulse pulse_soak -v ON_ERROR_STOP=1 < load/verify.sql
+          echo "::notice::SQL invariants passed, generator exit $status"
           exit "$status"

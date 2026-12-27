@@ -59,3 +59,7 @@ The first workspace attempt acknowledged all 5,000 subscriptions, then encounter
 ### Wallet update profiling
 
 A rollback-only local profile of 1,920 admissions in 30 batches attributed 1,502 of 2,778 ms to post_transaction. Migration 012 combines the balance check and debit in a single conditional update and upserts the credit, visiting both wallets in the same sorted order. The two journal entries and deferred balance checks stay in place. Alternating profiles on the same data measured 1,317 and 1,399 ms inside the original transfer function and 792 and 1,076 ms with the change. These timings exclude HTTP and settlement. All 21 tests passed, including failed debit rollback and 60 opposing transfers.
+
+### Hosted test reporting
+
+GitHub returned HTTP 403 for runner log storage, including the first failed 30-second job. The load workflow now publishes only the host description, aggregate JSON and SQL verification status through GitHub Checks. The annotation filter was tested with both an allowed measurement and an unrelated private field. Earlier job status alone cannot establish latency.
