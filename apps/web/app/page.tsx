@@ -65,6 +65,18 @@ export default function Home() {
 		mode: string;
 	}>();
 	const [draft, edit] = useState<Market>();
+	const [query, search] = useState("");
+	const [filter, statusFilter] = useState("active");
+	const [limitRows, more] = useState(12);
+	const filtered = markets.filter(
+		(m) =>
+			(!filter || m.status === filter) &&
+			m.title.toLowerCase().includes(query.toLowerCase()),
+	);
+	const [minute, setMinute] = useState(false);
+	const [candles, chart] = useState<
+		{ minute: string; volume: string; close: number }[]
+	>([]);
 	const [report, display] = useState("");
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
@@ -184,8 +196,30 @@ export default function Home() {
 			clearInterval(timer);
 		};
 	}, [id, token]);
-	const points = data.trades.slice().reverse(),
-		last = points.at(-1)?.price;
+	useEffect(() => {
+		if (!minute || !id) return;
+		let active = true;
+		chart([]);
+		const update = () =>
+			api("/markets/" + id + "/candles")
+				.then((rows) => {
+					if (active) chart(rows);
+				})
+				.catch(() => {});
+		update();
+		const timer = setInterval(update, 3000);
+		return () => {
+			active = false;
+			clearInterval(timer);
+		};
+	}, [minute, id]);
+	const points = minute
+		? candles
+				.slice()
+				.reverse()
+				.map((c) => ({ price: c.close }))
+		: data.trades.slice().reverse();
+	const last = data.trades[0]?.price;
 	const line = points
 		.map((p, i) =>
 			[(i * 600) / Math.max(1, points.length - 1), 200 - p.price * 2].join(","),
@@ -267,8 +301,38 @@ export default function Home() {
 					))}
 				{page === "Markets" ? (
 					<>
+						<div className="split">
+							<input
+								aria-label="Search markets"
+								type="search"
+								placeholder="Search markets"
+								value={query}
+								onChange={(e) => {
+									search(e.target.value);
+									more(12);
+								}}
+							/>
+							<select
+								aria-label="Market state"
+								value={filter}
+								onChange={(e) => {
+									statusFilter(e.target.value);
+									more(12);
+								}}
+							>
+								<option value="">All markets</option>
+								{["active", "paused", "closed", "resolved", "cancelled"].map(
+									(v) => (
+										<option key={v} value={v}>
+											{v}
+										</option>
+									),
+								)}
+							</select>
+						</div>
+						<p>{filtered.length} matching markets</p>
 						<section className="tiles">
-							{markets.map((m, i) => {
+							{filtered.slice(0, limitRows).map((m, i) => {
 								const Icon = [Trophy, ChartNoAxesCombined, Orbit][i % 3];
 								return (
 									<button
@@ -287,6 +351,11 @@ export default function Home() {
 								);
 							})}
 						</section>
+						{filtered.length > limitRows && (
+							<button type="button" onClick={() => more(limitRows + 12)}>
+								Show more
+							</button>
+						)}
 						{market ? (
 							<div className="grid">
 								<section>
@@ -299,6 +368,16 @@ export default function Home() {
 										<div className="quote">
 											{last ?? "—"}% <small>YES probability</small>
 										</div>
+										<button type="button" onClick={() => setMinute(!minute)}>
+											{minute ? "Show executions" : "1-minute closes"}
+										</button>
+										{minute && (
+											<p>
+												Volume in the displayed minutes ·{" "}
+												{candles.reduce((sum, c) => sum + Number(c.volume), 0)}{" "}
+												shares
+											</p>
+										)}
 										<svg viewBox="0 0 640 210" role="img">
 											<title>Recent YES execution prices</title>
 											<defs>
@@ -417,7 +496,12 @@ export default function Home() {
 										<article>
 											<h3>Latest trades</h3>
 											{data.trades.slice(0, 6).map((t) => (
-												<div className="row" key={t.seq}>
+												<div
+													className="row"
+													key={t.seq}
+													data-execution={t.at}
+													data-seq={t.seq}
+												>
 													{t.kind} · {t.qty}
 													<span>{t.price} cr</span>
 												</div>
@@ -502,7 +586,11 @@ export default function Home() {
 										<div className="row">
 											Order value<b>{price * qty} cr</b>
 										</div>
-										<button type="submit" className="mint">
+										<button
+											type="submit"
+											disabled={market.status !== "active"}
+											className="mint"
+										>
 											{user ? "Place order" : "Sign in to trade"}
 											<ArrowUpRight size={18} />
 										</button>

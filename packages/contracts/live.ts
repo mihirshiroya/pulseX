@@ -1,4 +1,11 @@
-export type Tick = { seq: number; price: number; qty: number; kind: string };
+export type Tick = {
+	at?: string;
+	correlation?: string;
+	seq: number;
+	price: number;
+	qty: number;
+	kind: string;
+};
 export type Snap = {
 	id: string;
 	seq: number;
