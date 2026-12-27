@@ -91,3 +91,7 @@ On the initial run 4,994/5,000 requests were accepted, with a p95 of 11,909 ms. 
 Set GOOGLE_CLIENT_ID on the API and allow the private app origin in the Google OAuth web client. The sign-in component loads Google Identity Services only when configured. PulseX checks the ID token audience and verified email and binds Google accounts to the stable subject ID. Password accounts cannot be linked implicitly.
 
 By default the summary button uses stored facts locally. To explicitly opt in to external processing, supply PULSEX_SUMMARY_KEY in secure environment settings for api.openai.com and optionally PULSEX_SUMMARY_MODEL (default gpt-4.1-mini). Requests send the public title, resolution rule, evidence and latest price/sequence to the Responses API with storage disabled. Network errors and absent or out-of-range citations fall back to local facts. Citation range checks cannot guarantee factual accuracy.
+
+### Crash drill
+
+Run `node --import tsx load/recovery.ts` from the workspace root on a dedicated local database and matching Kafka log, after migrations and topic initialization. Stop the normal relay, engine and settlement services first. The drill starts its own three subprocesses and interrupts only those processes. It submits 201 orders, checks the recovered sequence and remaining book against a pure in-memory replay, verifies 100 trades and 10,000 escrow credits, then closes the fixture and waits for the settlement fence. Kafka group rebalancing may take about 30 seconds.
