@@ -1,0 +1,35 @@
+body {
+	color-scheme: dark;
+	--ink: var(--openui-text-neutral-primary, #f7f5ff);
+	--dim: var(--openui-text-neutral-secondary, #b6b1c6);
+	--muted: var(--openui-text-neutral-tertiary, #a29bb4);
+	--surface: var(--openui-foreground, #12101e);
+	--base: var(--openui-background, #080710);
+	--inset: var(--openui-sunk, #0e0c18);
+	--raised: var(--openui-elevated, #1c192b);
+	--line: var(--openui-border-default, #ffffff17);
+	--line-hi: var(--openui-border-interactive, #ffffff29);
+	--accent: var(--openui-text-brand, #ff96bb);
+	--positive: var(--openui-text-success-primary, #69dfc3);
+	--negative: var(--openui-text-danger-primary, #ff879b);
+	--lavender: #bcaaff;
+	--radius: var(--openui-radius-l, 18px);
+	--control: var(--openui-radius-m, 12px);
+	--display: "Space Grotesk Variable", sans-serif;
+	font:
+		500 15px / 1.5 "Manrope Variable",
+		system-ui,
+		sans-serif;
+	font-variant-numeric: tabular-nums;
+	background: var(--base);
+	color: var(--ink);
+	margin: 0;
+}
+::selection {
+	background: #ff99b94a;
+	color: #fff;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 4px;
+}
