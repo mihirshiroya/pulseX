@@ -40,8 +40,18 @@ The post-run SQL checks passed for balance reconciliation, escrow, fill totals, 
 
 - The standard Docker build failed inside Docker during npm DNS resolution (EAI_AGAIN). The tested fallback uses the installed Linux x64 dependencies from the frozen lockfile. A fresh online image build and the entire Compose application running together in containers remain unverified.
 - The optional Coinbase spot request returned HTTP 403 here. BTC quoting stays opt-in and skips unavailable prices. No successful live quote is claimed.
-- The local generator limits runs to 60 seconds and loopback services. A longer check needs sustained workload support and browser observers during load. The current HTTP result applies to order submission only. One-market contention, a sustained soak and simultaneous full-load browser rendering remain unverified.
+- The HTTP result applies to order submission only. A concentrated single-market workload and multi-hour endurance remain unverified.
 
 - Google needs an OAuth client ID and authorized origin for live verification. External summaries require explicit opt-in and a provider key. Keep credentials out of Git and chat.
 - Rootless kind reports that systemd Delegate=yes is required. There is no systemd user bus in this workspace. Do not change host privileges to bypass this.
 - Private workspace only. The user controls cloud draft publication. No public deployment or external legal review was performed.
+
+## Concurrent browser and soak checks
+
+The application baseline was GitHub main at ed1277b. Use an isolated local stack with a dedicated pulse_soak database, matching Kafka and Redis, and production Next.js on port 3000. Export DATABASE_URL and CHROMIUM, then run `BROWSER_LOAD=1 SECONDS_LOAD=30 node load/scale.mjs` and repeat with SECONDS_LOAD=300. Run load/verify.sql after drain. The workload creates users and pauses its markets on exit.
+
+The generator registers traders before timing and leaves both API rate limits enabled. For 300 seconds it gives each of 120 test wallets a one-time 52,500-credit grant through the ledger on top of the signup credits. Each submits 1,250 orders, about 250 per minute. The 300-second limit allows time for registration within the ten-minute token lifetime. There is no change to application credit limits or token validation.
+
+In addition to 5,000 subscribed clients, one Chromium page watches the first of 100 markets. It times each unique execution from PostgreSQL insertion to appearance in the DOM plus two animation frames and checks the expected sample count. The client reports HTTP p95 by 15,000-order window and overall. Scheduling delay is measured separately. All services and generators share the four-CPU quota.
+
+The first workspace attempt acknowledged all 5,000 subscriptions, then encountered a 30-second request timeout. Only 5,288 orders filled before fixture cleanup. CPU steal was about 44% in a sample during the run. There is no valid client p95 for this attempt. The harness now counts transport errors, checks achieved rate within 1%, and fails slow 30-second windows. The PulseX load workflow repeats both durations independently on ephemeral runners with synthetic data only.

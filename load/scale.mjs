@@ -1,8 +1,11 @@
 // Local-only closed environment. Register through the API and keep tokens in memory.
+
+import assert from "node:assert/strict";
 import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
-import assert from "node:assert/strict";
+import { observe } from "./observer.mjs";
+
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 assert.ok(["127.0.0.1", "localhost"].includes(db.host));
@@ -12,7 +15,7 @@ assert.ok(
 );
 const seconds = Number(process.env.SECONDS_LOAD || 10),
 	orders = 500 * seconds;
-assert.ok(Number.isInteger(seconds) && seconds > 0 && seconds <= 60);
+assert.ok(Number.isInteger(seconds) && seconds > 0 && seconds <= 300);
 const users = [],
 	markets = [],
 	sockets = [],
@@ -23,7 +26,16 @@ const users = [],
 const run = crypto.randomUUID();
 const base = "http://127.0.0.1:4000";
 const headers = { "content-type": "application/json" };
-const accountCount = 2 * Math.ceil(orders / 360);
+const accountCount = Math.min(120, 2 * Math.ceil(orders / 360));
+const grant = Math.max(0, Math.ceil(orders / accountCount) * 50 - 10000);
+if (grant)
+	assert.equal(
+		db.database,
+		"pulse_soak",
+		"fixture funding requires dedicated pulse_soak database",
+	);
+let observer;
+const windows = [];
 let connected = 0,
 	ack = 0,
 	lowest = 5000,
@@ -47,7 +59,13 @@ async function signup() {
 			continue;
 		}
 		assert.equal(r.status, 200);
-		users.push((await r.json()).token);
+		const { id, token } = await r.json();
+		if (grant)
+			await db.query("select post_transaction('issuer',$1,$2,'grant')", [
+				id,
+				grant,
+			]);
+		users.push(token);
 	}
 }
 function connect(i) {
@@ -103,7 +121,22 @@ function submit(i) {
 				res.resume();
 				res.on("end", () => {
 					codes[res.statusCode] = (codes[res.statusCode] || 0) + 1;
-					if (res.statusCode === 200) latencies.push(performance.now() - start);
+					if (res.statusCode === 200) {
+						const ms = performance.now() - start;
+						latencies.push(ms);
+						const index = Math.floor(i / 15000);
+						windows[index] ??= [];
+						const window = windows[index];
+						window.push(ms);
+						if (window.length === 15000)
+							console.log(
+								JSON.stringify({
+									window: index + 1,
+									p95: p95(window),
+									connected,
+								}),
+							);
+					}
 					resolve();
 				});
 			},
@@ -126,7 +159,7 @@ try {
 	await signup();
 	console.log("registered", users.length);
 	const result = await db.query(
-		"insert into markets(title,rule,closes,status) select 'Load '||i,$1,now()+interval '15 minutes','active' from generate_series(1,$2) i returning id",
+		"insert into markets(title,rule,closes,status) select 'Load '||$1||' '||i,$1,now()+interval '15 minutes','active' from generate_series(1,$2) i returning id,title",
 		[run, marketCount],
 	);
 	markets.push(...result.rows.map((r) => r.id));
@@ -134,6 +167,8 @@ try {
 		await Promise.all(Array.from({ length: 100 }, (_, k) => connect(i + k)));
 	assert.equal(connected, 5000);
 	console.log("subscribed", ack);
+	if (process.env.BROWSER_LOAD === "1")
+		observer = await observe(result.rows[0].title);
 	const requests = [];
 	measuring = true;
 	const start = performance.now();
@@ -142,7 +177,12 @@ try {
 		const wait = slot - performance.now();
 		if (wait > 0) await sleep(wait);
 		delay.push(performance.now() - slot);
-		requests.push(submit(i));
+		requests.push(
+			submit(i).catch((error) => {
+				const code = error.code || error.message;
+				codes[code] = (codes[code] || 0) + 1;
+			}),
+		);
 	}
 	const issued = performance.now() - start;
 	await Promise.all(requests);
@@ -150,6 +190,9 @@ try {
 	console.log(
 		JSON.stringify({
 			seconds,
+			accountCount,
+			grant,
+			marketCount,
 			ack,
 			lowest,
 			orders,
@@ -168,7 +211,7 @@ try {
 				[markets, "filled"],
 			)
 		).rows[0];
-		if (totals.filled === orders) break;
+		if (totals.filled === orders || latencies.length !== orders) break;
 		await sleep(500);
 	}
 	await sleep(1000);
@@ -190,12 +233,35 @@ try {
 			tradeToSocketP95: p95(delivery),
 		}),
 	);
+	if (observer) {
+		const samples = await observer.samples();
+		const expected = Math.ceil(orders / (2 * marketCount));
+		console.log(
+			JSON.stringify({
+				browserSamples: samples.length,
+				expected,
+				tradeToBrowserP95: p95(samples),
+				max: Math.max(...samples),
+			}),
+		);
+		assert.equal(samples.length, expected);
+		assert.ok(samples.every((t) => Number.isFinite(t) && t >= 0));
+	}
 	assert.equal(lowest, 5000);
+	assert.ok(
+		Math.abs(issued - seconds * 1000) < seconds * 10,
+		"rate missed by over 1%",
+	);
 	assert.equal(trades, orders / 2);
 	assert.equal(totals.filled, orders);
 	assert.equal(latencies.length, orders);
 	assert.ok(p95(latencies) < 100, "order latency target missed");
+	assert.ok(
+		windows.every((w) => p95(w) < 100),
+		"window exceeded 100 ms",
+	);
 } finally {
+	await observer?.close();
 	for (const s of sockets) s.close();
 	await db.query(
 		"update markets set status='paused' where rule=$1 and status='active'",

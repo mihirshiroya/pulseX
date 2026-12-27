@@ -1,0 +1,50 @@
+name: PulseX load
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/load.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: [30, 300]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://pulse:dev@127.0.0.1:5432/pulse_soak
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: pnpm}
+      - run: docker compose up -d
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec next build apps/web --webpack
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Exercise the full pipeline with Chromium on loopback
+        env:
+          NODE_ENV: production
+          SECONDS_LOAD: ${{ matrix.seconds }}
+          BROWSER_LOAD: '1'
+        run: |
+          set -eo pipefail
+          ulimit -n 16384
+          node -v
+          nproc
+          lscpu | grep 'Model name'
+          free -h
+          docker compose exec -T postgres createdb -U pulse pulse_soak
+          pnpm exec bash ops/start.sh > "$RUNNER_TEMP/pulse.log" 2>&1 &
+          stack=$!
+          trap 'kill "$stack" || true' EXIT
+          curl --retry 40 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:3000/markets > /dev/null
+          status=0
+          node load/scale.mjs | tee "$RUNNER_TEMP/results" || status=$?
+          docker compose exec -T postgres psql -U pulse pulse_soak -v ON_ERROR_STOP=1 < load/verify.sql
+          exit "$status"
