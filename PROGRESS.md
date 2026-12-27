@@ -1,0 +1,43 @@
+# PulseX verification and remaining work
+
+Reconciled against origin/main at 8d7dccc. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
+
+## PRD checks in order
+
+| Step | Evidence and scope |
+|---|---|
+| 1 | pnpm lock, Compose, Turbo and CI workflow present. Local checks pass. Hosted CI status unverified. |
+| 2 | Matching examples and fast-check invariants. 100,000 seeded orders measured 0.0211 ms p99 on Node 24.22.3. |
+| 3 | Immutable double-entry ledger, rollback checks and 100-way reservation tests. SQL migrations are authoritative. Prisma mapping is partial. |
+| 4 | Rotation, Google subject binding, roles and lifecycle tests. Google provider mocked. Review draft management and closing. |
+| 5–7 | Intake, command batches, replay, close, settlement, escrow and idempotent payouts tested. Engine checkpoints every batch with a durable event outbox. Review process-kill recovery. |
+| 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. Recheck the current browser path, live feed and delivery timing. |
+| 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Check linked-account alerts. |
+| 12 | Prometheus targets and Grafana provisioned. Check lag and timing coverage. |
+| 13 | Concurrent scale test and ledger reconciliation passed as recorded below. Keep API, socket and browser measurements separate. |
+| 14 | Private demo, Docker build and three-minute walkthrough. Validate current packaging. Kubernetes resources passed strict schema validation, runtime blocked. |
+
+## Concurrent load evidence
+
+The service processes ran the admission, batching, projector and ranking changes through a9f05d2. The later Google and summary UI were not part of this benchmark. See [the recorded output](load/results/scale.jsonl). Node 24.22.3, Xeon Platinum 8573C, four CPU quota, 32 GiB memory limit. PostgreSQL 17, Redis 8, Kafka 4 and load generator shared the host. API ran in production mode. No durability or rate limits were disabled.
+
+Run with a dedicated database and matching broker, the local stack started and DATABASE_URL exported. Use `SECONDS_LOAD=30 node load/scale.mjs` and then run load/verify.sql after drain. The 84 accounts registered before timing. Each of 100 markets had 50 acknowledged Socket.IO consumers. Requests alternate one-share YES and NO limit buys at 50. This measures a distributed workload, not one hot market or a soak test.
+
+| Metric | Measured |
+|---|---:|
+| Orders issued | 15,000 in 29,999.93 ms |
+| Successful HTTP responses | 15,000 in 30,024.93 ms |
+| Client HTTP p95 | 80.03 ms |
+| Submission scheduling delay p95 | 14.05 ms |
+| Minimum connected subscriptions | 5,000 |
+| Filled orders / trades | 15,000 / 7,500 |
+| Received book messages | 381,500 |
+| Trade timestamp to socket p95 | 242 ms across 7,500 samples, one observer per market |
+
+The post-run SQL checks passed for balance reconciliation, escrow, fill totals, event continuity and drain. The initial full-scale run saw deadlocks. Later short runs had p95 values of 4,503, 195, 297 and 144 ms across different code and fan-out settings. The final 30-second result is a measured pass, not a universal latency guarantee. The 242 ms measurement excludes DOM rendering.
+
+## Gates
+
+- Google needs an OAuth client ID and authorized origin for live verification. External summaries require explicit opt-in and a provider key. Keep credentials out of Git and chat.
+- Rootless kind reports that systemd Delegate=yes is required. There is no systemd user bus in this workspace. Do not change host privileges to bypass this.
+- Private workspace only. The user controls cloud draft publication. No public deployment or external legal review was performed.

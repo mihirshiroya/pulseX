@@ -1,0 +1,2 @@
+{"seconds":30,"ack":5000,"lowest":5000,"orders":15000,"issued":29999.932535,"elapsed":30024.929703,"codes":{"200":15000},"p95":80.02990700000373,"p95ScheduleDelay":14.045261999999639}
+{"totals":{"accepted":15000,"filled":15000},"trades":7500,"connected":5000,"lowest":5000,"updates":381500,"deliverySamples":7500,"tradeToSocketP95":242}
