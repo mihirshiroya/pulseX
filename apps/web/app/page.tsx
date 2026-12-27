@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
 	Activity,
+	Bookmark,
 	ArrowUpRight,
 	Wallet,
 	Trophy,
@@ -85,11 +86,40 @@ export default function Home() {
 	const [query, search] = useState("");
 	const [filter, statusFilter] = useState("active");
 	const [limitRows, more] = useState(12);
+	const [saved, setSaved] = useState<string[]>([]);
+	const [onlySaved, showSaved] = useState(false);
+	const [sort, changeSort] = useState("");
+	useEffect(() => {
+		try {
+			const ids: unknown = JSON.parse(
+				localStorage.getItem("pulsex.saved") ?? "[]",
+			);
+			if (Array.isArray(ids))
+				setSaved(ids.filter((id) => typeof id === "string"));
+		} catch {
+			/* Browser storage is optional. */
+		}
+	}, []);
+	function bookmark() {
+		const ids = saved.includes(id)
+			? saved.filter((key) => key !== id)
+			: [...saved, id];
+		setSaved(ids);
+		try {
+			localStorage.setItem("pulsex.saved", JSON.stringify(ids));
+		} catch {
+			tell("Storage unavailable. Changes last until reload.");
+		}
+	}
 	const filtered = markets.filter(
 		(m) =>
+			(!onlySaved || saved.includes(m.id)) &&
 			(!filter || m.status === filter) &&
 			m.title.toLowerCase().includes(query.toLowerCase()),
 	);
+	if (sort === "close")
+		filtered.sort((a, b) => Date.parse(a.closes) - Date.parse(b.closes));
+	if (sort === "title") filtered.sort((a, b) => a.title.localeCompare(b.title));
 	const [minute, setMinute] = useState(false);
 	const [candles, chart] = useState<
 		{ minute: string; volume: string; close: number }[]
@@ -407,6 +437,35 @@ export default function Home() {
 					))}
 				{page === "Markets" ? (
 					<>
+						<div className="toolstrip">
+							<button
+								type="button"
+								title="Bookmarks on this browser"
+								aria-pressed={onlySaved}
+								onClick={() => {
+									showSaved(!onlySaved);
+									more(12);
+								}}
+							>
+								<Bookmark size={15} />
+								Saved only
+							</button>
+							<span>
+								{filtered.length} {filtered.length === 1 ? "market" : "markets"}
+							</span>
+							<select
+								aria-label="Sort markets"
+								value={sort}
+								onChange={(e) => {
+									changeSort(e.target.value);
+									more(12);
+								}}
+							>
+								<option value="">Default order</option>
+								<option value="close">Closing soonest</option>
+								<option value="title">Title A–Z</option>
+							</select>
+						</div>
 						<section className="tiles" aria-label="Market selection">
 							{filtered.slice(0, limitRows).map((m) => {
 								const [category, art, Icon] = identity(m.title);
@@ -446,6 +505,9 @@ export default function Home() {
 									type="button"
 									onClick={() => {
 										statusFilter("");
+										showSaved(false);
+										changeSort("");
+										more(12);
 										search("");
 									}}
 								>
@@ -471,6 +533,18 @@ export default function Home() {
 											<span>Closes {date(market.closes, true)}</span>
 										</div>
 										<div className="actions">
+											<button
+												type="button"
+												aria-pressed={saved.includes(id)}
+												aria-label="Save market"
+												title="Save market in this browser"
+												onClick={bookmark}
+											>
+												<Bookmark
+													size={17}
+													fill={saved.includes(id) ? "currentColor" : "none"}
+												/>
+											</button>
 											<button
 												type="button"
 												title="Market summary"

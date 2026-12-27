@@ -135,3 +135,42 @@ test("mobile admin can inspect risk and confirm a settlement with evidence", asy
 		.poll(() => submissions)
 		.toEqual([{ outcome: "VOID", evidence: "Official cancellation" }]);
 });
+
+test("discovery combines persistent bookmarks, sorting, search and reset", async ({
+	page,
+}) => {
+	test.setTimeout(60000);
+	const markets = ["Zulu launch", "Aster cup"].map((title, i) => ({
+		id: crypto.randomUUID(),
+		title,
+		status: "active",
+		rule: "Test",
+		closes: "2030-01-0" + (2 - i) + "T00:00:00Z",
+	}));
+	await page.route(origin + "/markets", (r) => r.fulfill({ json: markets }));
+	await page.setViewportSize({ width: 320, height: 800 });
+	await page.goto(origin);
+	const save = page.getByRole("button", { name: "Save market", exact: true });
+	await expect(page.getByRole("heading", { name: "Zulu launch" })).toBeVisible({
+		timeout: 15000,
+	});
+	await save.click();
+	await page.reload();
+	await expect(save).toHaveAttribute("aria-pressed", "true", {
+		timeout: 15000,
+	});
+	for (const value of ["close", "title"]) {
+		await page.getByLabel("Sort markets").selectOption(value);
+		await expect(page.locator(".tile").first()).toContainText("Aster cup");
+	}
+	await page.getByText("Saved only").click();
+	await expect(page.locator(".tile")).toHaveCount(1);
+	await page.getByLabel("Search markets").fill("Aster");
+	await page.getByText("Show all markets").click();
+	await expect(page.locator(".tile")).toHaveCount(2);
+	await save.click();
+	await expect(save).toHaveAttribute("aria-pressed", "false");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+});

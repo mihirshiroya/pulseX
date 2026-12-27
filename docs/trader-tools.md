@@ -9,9 +9,9 @@ PulseX uses simulated credits. This release keeps order submission, settlement a
 - Manifold's [portfolio components](https://github.com/manifoldmarkets/manifold/tree/169d51e430176a91fd5b7dd898bcdbebb439668c/web/components/portfolio) separate balance changes from holdings. PulseX can summarize filtered history and export the same rows without a new reporting service.
 
 ## Discovery
-- [ ] Save and unsave markets in this browser independently of price alerts.
-- [ ] Combine saved-only filtering with search and market state.
-- [ ] Sort by closing time or title and reset empty results.
+- [x] Save and unsave markets in this browser independently of price alerts.
+- [x] Combine saved-only filtering with search and market state.
+- [x] Sort by closing time or title and reset empty results.
 
 ## Order preparation
 - [ ] Show YES spread and midpoint with missing-side handling.

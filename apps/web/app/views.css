@@ -481,3 +481,43 @@ form label > input,
 		font-size: 13px;
 	}
 }
+.toolstrip {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin: 0 0 16px;
+	color: var(--dim);
+	font-size: 13px;
+}
+.toolstrip button,
+.toolstrip select {
+	font-size: 13px;
+	padding: 8px 12px;
+	width: auto;
+}
+.toolstrip select {
+	margin-left: auto;
+}
+.toolstrip [aria-pressed="true"],
+.actions [aria-pressed="true"] {
+	color: var(--accent);
+	background: #ff96bb15;
+	border-color: #ff96bb60;
+}
+@media (max-width: 470px) {
+	.toolstrip > span {
+		display: none;
+	}
+	.toolstrip {
+		gap: 6px;
+	}
+	.toolstrip select,
+	.toolstrip button {
+		padding: 8px;
+	}
+	.pricePanel > .between:first-child {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+}
