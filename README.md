@@ -95,3 +95,5 @@ By default the summary button uses stored facts locally. To explicitly opt in to
 ### Crash drill
 
 Run `node --import tsx load/recovery.ts` from the workspace root on a dedicated local database and matching Kafka log, after migrations and topic initialization. Stop the normal relay, engine and settlement services first. The drill starts its own three subprocesses and interrupts only those processes. It submits 201 orders, checks the recovered sequence and remaining book against a pure in-memory replay, verifies 100 trades and 10,000 escrow credits, then closes the fixture and waits for the settlement fence. Kafka group rebalancing may take about 30 seconds.
+
+To opt into the public reference feed, set BTC_USD_STRIKE to a positive USD value for the bot process. It creates a 24-hour BTC scenario and requests Coinbase BTC-USD spot prices. Quote changes use a bounded heuristic. The bot skips this market if the source fails. The operator must supply evidence for resolution or void the market. The default bot uses only synthetic scenarios.

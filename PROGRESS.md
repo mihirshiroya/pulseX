@@ -11,7 +11,7 @@ Reconciled against origin/main at 8d7dccc. No earlier progress file existed ther
 | 3 | Immutable double-entry ledger, rollback checks and 100-way reservation tests. SQL migrations are authoritative. Prisma mapping is partial. |
 | 4 | Rotation, Google subject binding, roles and lifecycle tests. Google provider mocked. Draft edit and deletion, scheduler races and ordered closing are covered by tests. |
 | 5–7 | Intake, command batches, replay, close, settlement, escrow and idempotent payouts tested. Engine checkpoints every batch with a durable event outbox. SIGKILL drill interrupted all three processes after 15, 18 and 21 submissions. Recovery matched 201 events, one open order and 100 trades. The close fence and post-drain SQL checks passed. |
-| 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. Recheck the current browser path, live feed and delivery timing. |
+| 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. BTC reference parsing and failure behavior covered by fixtures. Live provider check returned HTTP 403. Recheck browser delivery. |
 | 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Check linked-account alerts. |
 | 12 | Prometheus targets and Grafana provisioned. Check lag and timing coverage. |
 | 13 | Concurrent scale test and ledger reconciliation passed as recorded below. Keep API, socket and browser measurements separate. |
