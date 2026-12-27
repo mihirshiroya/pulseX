@@ -82,3 +82,9 @@ Both jobs on Node 24.24.0 with four CPUs and 15,983 MiB of RAM completed 15,000 
 The workspace rerun of df5f02e missed the issue-rate tolerance, with 13,073 HTTP successes, 1,728 timeouts and 199 connection resets. After drain 14,463 orders had committed. A transport failure does not prove rejection. The client must retry with its original idempotency key. The benchmark does not retry orders.
 
 The revised generator bounds concurrent HTTP sockets at 128, includes time in the client queue, and reports API intake separately from client timings. Its local two-second check completed 1,000 responses and 500 trades, maintained 5,000 connections and captured all five browser samples. It correctly failed the latency gate at 2,247 ms. SQL checks passed.
+
+### Five-minute diagnostics
+
+The [615518d soak](load/results/runner-160989211587.jsonl) kept 5,000 connections and completed 150,000 orders and 75,000 trades. SQL checks passed. API p95 was 7,102 ms overall. Windows 1–2 exceeded 10 seconds, window 3 measured 27 ms and windows 7–10 ranged from 480 to 573 ms. The browser rendered 747 of 750 expected executions at 1,545 ms p95 among observed trades. The run failed.
+
+The dedicated benchmark profile uses `docker compose -f compose.yaml -f ops/load.yaml up -d`. The aim is to refresh planner statistics earlier as empty tables grow and provide more space for hot rows and WAL. It requires an 8 GiB or larger host. Normal demo settings are unchanged. A separate local PostgreSQL 17 container verified the 1 GiB buffer pool and one-second autovacuum interval with fsync, synchronous_commit and full_page_writes all on.

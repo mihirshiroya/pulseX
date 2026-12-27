@@ -23,7 +23,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: {node-version: 24, cache: pnpm}
-      - run: docker compose up -d
+      - run: docker compose -f compose.yaml -f ops/load.yaml up -d
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec next build apps/web --webpack
       - run: pnpm exec playwright install --with-deps chromium

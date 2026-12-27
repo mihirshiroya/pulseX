@@ -1,0 +1,13 @@
+{"window":1,"p95":10806.992607000022,"connected":5000}
+{"window":2,"p95":10637.263194,"connected":5000}
+{"window":3,"p95":27.231213999999454,"connected":5000}
+{"window":4,"p95":108.498057000048,"connected":5000}
+{"window":5,"p95":44.99191600002814,"connected":5000}
+{"window":6,"p95":26.916551000031177,"connected":5000}
+{"window":7,"p95":524.1304779999773,"connected":5000}
+{"window":8,"p95":479.8430529999896,"connected":5000}
+{"window":9,"p95":524.8049899999751,"connected":5000}
+{"window":10,"p95":573.034542999987,"connected":5000}
+{"seconds":300,"accountCount":120,"grant":52500,"marketCount":100,"ack":5000,"lowest":5000,"orders":150000,"issued":299997.610287,"elapsed":300077.27460999996,"codes":{"200":150000},"p95":7102.079713999992,"p95ScheduleDelay":9.196639000001596}
+{"totals":{"accepted":150000,"filled":150000},"trades":75000,"connected":5000,"lowest":5000,"updates":3813650,"deliverySamples":75000,"tradeToSocketP95":1916}
+{"browserSamples":747,"expected":750,"tradeToBrowserP95":1545,"max":2973}

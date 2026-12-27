@@ -1,0 +1,20 @@
+# Capacity profile for the dedicated benchmark stack (at least 8 GiB RAM).
+# Keep fsync, synchronous_commit and full_page_writes enabled.
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - autovacuum_naptime=1s
+      - -c
+      - autovacuum_analyze_scale_factor=0.05
+      - -c
+      - checkpoint_timeout=15min
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - jit=off
