@@ -265,3 +265,59 @@ test("trade preview converts book clicks, time in force and payoff without placi
 	await page.getByRole("button", { name: "Sell", exact: true }).click();
 	await expect(page.getByText("Outcome preview")).toHaveCount(0);
 });
+
+test("private forecast saves revisions without orders and survives reload", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	const title = "Forecast " + crypto.randomUUID();
+	const { id } = (
+		await pool.query(
+			"insert into markets(title,rule,status,closes) values($1,'Test result','active',now()+interval '1 hour') returning id",
+			[title],
+		)
+	).rows[0];
+	try {
+		const registered = await page.request.post(origin + "/auth/register", {
+			data: {
+				email: crypto.randomUUID() + "@example.org",
+				password: crypto.randomUUID(),
+			},
+		});
+		expect(registered.ok()).toBe(true);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(origin);
+		const click = (name: string) =>
+			page.getByRole("button", { name, exact: true }).click();
+		async function open() {
+			await expect(page.getByText("10,000 cr", { exact: true })).toBeVisible({
+				timeout: 20000,
+			});
+			await page.getByLabel("Search markets").fill(title);
+			await expect(page.getByRole("heading", { name: title })).toBeVisible();
+			await click("My forecast");
+		}
+		await open();
+		await page.getByLabel("YES probability (%)").fill("70");
+		await page.getByLabel("Reasoning (optional)").fill("Early signs");
+		await click("Save forecast");
+		await expect(page.getByText("Forecast saved")).toBeVisible();
+		await page.getByLabel("YES probability (%)").fill("80");
+		await page.getByLabel("Reasoning (optional)").fill("Another report");
+		await click("Save revision");
+		await expect(page.locator(".revision")).toHaveCount(2);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(390);
+		await page.reload();
+		await open();
+		await expect(page.getByLabel("YES probability (%)")).toHaveValue("80");
+		await expect(page.locator(".revision").last()).toContainText("Early signs");
+		expect(
+			(await pool.query("select id from orders where market=$1", [id]))
+				.rowCount,
+		).toBe(0);
+	} finally {
+		await pool.query("update markets set status='paused' where id=$1", [id]);
+	}
+});

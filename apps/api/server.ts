@@ -1,3 +1,4 @@
+import { forecasts } from "./forecasts";
 import { observeLag } from "../../packages/contracts/lag";
 import { instrument } from "../../packages/contracts/metrics";
 import { risk } from "./risk";
@@ -248,6 +249,7 @@ export async function create(verify = verifyGoogle) {
 	);
 	routes(api, auth);
 	analytics(api, auth);
+	forecasts(api, auth);
 	risk(api);
 	api.get("/markets/:id/snapshot", async (req, res) => {
 		res.json(await snapshot(req.params.id));

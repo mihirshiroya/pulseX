@@ -29,6 +29,7 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
+import { Forecast } from "./forecast";
 import { PriceChart } from "./chart";
 const icons: Record<string, LucideIcon> = {
 	Markets: ChartCandlestick,
@@ -164,6 +165,8 @@ export default function Home() {
 			},
 			body: body ? JSON.stringify(body) : undefined,
 		});
+		if (response.status === 409 && path.startsWith("/me/forecasts/"))
+			throw Error("forecast conflict");
 		if (!response.ok)
 			throw Error("Check your inputs, market status and available balance.");
 		return response.status === 202 ? null : response.json();
@@ -679,6 +682,13 @@ export default function Home() {
 											)}
 										</div>
 									</div>
+									<Forecast
+										key={market.id}
+										market={market}
+										last={data.id === id ? last : undefined}
+										api={api}
+										signIn={user ? undefined : () => navigate("Account")}
+									/>
 								</article>
 								<article className="panel ticket">
 									<div className="between">

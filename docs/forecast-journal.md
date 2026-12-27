@@ -10,10 +10,10 @@ PulseX already tracks trading returns. The journal answers a different question.
 
 ## 50 · Record and revise
 
-- [ ] Enter a private YES probability and optional reasoning directly from a market.
-- [ ] Capture the latest traded YES price on the server and show the difference in percentage points. Preserve missing quotes.
-- [ ] Keep timestamped revisions and allow review after reload without overwriting history.
-- [ ] Restrict writes to active, unexpired markets and reject stale edits. Scope all reads to the authenticated account.
+- [x] Enter a private YES probability and optional reasoning directly from a market.
+- [x] Capture the latest traded YES price on the server and show the difference in percentage points. Preserve missing quotes.
+- [x] Keep timestamped revisions and allow review after reload without overwriting history.
+- [x] Restrict writes to active, unexpired markets and reject stale edits. Scope all reads to the authenticated account.
 
 ## 51 · Review across markets
 

@@ -1,0 +1,98 @@
+.forecast {
+	margin-top: 16px;
+	border-top: 1px solid var(--line);
+	padding-top: 14px;
+}
+.forecastToggle {
+	color: var(--accent);
+	background: none;
+	padding: 5px 0;
+	border: 0;
+}
+.forecastToggle[aria-expanded="true"] svg:last-child {
+	transform: rotate(180deg);
+}
+.forecastBody {
+	background: var(--inset);
+	border: 1px solid var(--line);
+	border-radius: var(--control);
+	margin-top: 12px;
+	padding: 18px;
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+.forecastBody .between {
+	flex-wrap: wrap;
+}
+.forecastBody [role="alert"] {
+	color: var(--negative);
+	font-size: 14px;
+}
+.forecastBody small svg {
+	vertical-align: middle;
+}
+.forecastBody form {
+	gap: 10px;
+}
+.forecastBody form > span {
+	color: var(--dim);
+	font-size: 13px;
+}
+.forecastBody input[type="number"] {
+	width: 90px;
+	text-align: center;
+	font: 600 20px var(--display);
+	color: var(--accent);
+}
+.forecastBody input[type="range"] {
+	accent-color: var(--accent);
+	padding: 0;
+	margin: 0;
+	cursor: pointer;
+}
+.forecastBody textarea {
+	display: block;
+	margin: 7px 0;
+	width: 100%;
+	padding: 12px;
+	resize: vertical;
+	border: 1px solid var(--line-hi);
+	border-radius: var(--control);
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+}
+.revisions {
+	max-height: 315px;
+	overflow: auto;
+	padding-right: 5px;
+}
+.revisions h3 {
+	font-size: 16px;
+	margin-bottom: 10px;
+}
+.revision {
+	border-top: 1px solid var(--line);
+	padding: 12px 0;
+	font-size: 14px;
+}
+.revision p,
+.journalNote {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	margin: 5px 0;
+}
+.revision strong,
+.forecastBody [role="status"] {
+	color: var(--accent);
+}
+@media (max-width: 480px) {
+	.forecastBody {
+		padding: 12px;
+	}
+	.forecastBody textarea,
+	.forecastBody input {
+		font-size: 16px;
+	}
+}
