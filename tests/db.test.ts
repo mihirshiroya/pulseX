@@ -24,3 +24,43 @@ test("100 parallel reserves cannot overdraw", async () => {
 		/immutable/,
 	);
 });
+
+test("ordered wallet updates roll back a provisional credit and serialize opposing moves", async () => {
+	const key = crypto.randomUUID();
+	const escrow = "escrow:" + key,
+		hold = "hold:" + key;
+	// The destination sorts first. The later failed debit must undo its insert.
+	await assert.rejects(
+		tx((c) => postTransaction(c, hold, escrow, 1, "mint")),
+		/insufficient credits/,
+	);
+	assert.equal(
+		(
+			await pool.query("select from accounts where id=any($1)", [
+				[escrow, hold],
+			])
+		).rowCount,
+		0,
+	);
+	await tx(async (c) => {
+		await postTransaction(c, "issuer", escrow, 50, "grant");
+		await postTransaction(c, "issuer", hold, 50, "grant");
+	});
+	await Promise.all(
+		Array.from({ length: 60 }, (_, i) =>
+			tx((c) =>
+				i % 2
+					? postTransaction(c, escrow, hold, 1, "release")
+					: postTransaction(c, hold, escrow, 1, "mint"),
+			),
+		),
+	);
+	const { rows } = await pool.query(
+		"select a.balance,sum(l.amount) as net from accounts a join ledger l on a.id=l.account where a.id=any($1) group by a.id",
+		[[escrow, hold]],
+	);
+	assert.deepEqual(rows, [
+		{ balance: "50", net: "50" },
+		{ balance: "50", net: "50" },
+	]);
+});
