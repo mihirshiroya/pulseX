@@ -11,3 +11,16 @@ jobs:
       - run: docker compose up -d
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm check && pnpm test
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install -r requirements.txt && python -m unittest
+        working-directory: apps/ai
+      - run: pnpm exec next build apps/web --webpack
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify production web, settlement and reconnect without the AI service
+        run: |
+          pnpm exec bash ops/start.sh > "$RUNNER_TEMP/pulse.log" 2>&1 &
+          stack=$!
+          trap 'kill "$stack" || true' EXIT
+          curl --retry 40 --retry-delay 2 --retry-all-errors --fail --silent --show-error http://127.0.0.1:3000/markets > /dev/null
+          pnpm exec playwright test tests/browser.spec.ts

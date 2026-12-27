@@ -1,7 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { pool } from "../packages/db";
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM } });
-test("two traders mint one pair", async ({ browser }) => {
+const origin = "http://localhost:" + (process.env.WEB_PORT || "3000");
+test("two traders mint one pair and a disconnected observer catches up", async ({
+	browser,
+}) => {
 	test.setTimeout(60000);
 	const title = "Launch " + crypto.randomUUID();
 	const id = (
@@ -11,11 +14,29 @@ test("two traders mint one pair", async ({ browser }) => {
 		)
 	).rows[0].id;
 	try {
+		const observer = await browser.newPage();
+		let disconnect: (() => Promise<void>) | undefined;
+		await observer.routeWebSocket(/\/stream\?/, (client) => {
+			const upstream = client.connectToServer();
+			disconnect = async () => {
+				await upstream.close();
+				await client.close();
+			};
+		});
+		await observer.goto(origin);
+		await observer.getByText(title, { exact: true }).first().click();
+		await expect(observer.getByText(/Live · Simulated/)).toBeVisible({
+			timeout: 15000,
+		});
+		if (!disconnect) throw new Error("Observer stream missing");
+		await observer.context().setOffline(true);
+		await disconnect();
+		await expect(observer.getByText(/Connecting · Simulated/)).toBeVisible();
 		const pages = await Promise.all(
 			["YES", "NO"].map(async (side) => {
 				const p = await browser.newPage();
 				p.on("pageerror", (e) => console.log(e.message));
-				await p.goto("http://localhost:3000");
+				await p.goto(origin);
 				await expect(p.getByText(/Live · Simulated/)).toBeVisible({
 					timeout: 15000,
 				});
@@ -38,6 +59,13 @@ test("two traders mint one pair", async ({ browser }) => {
 			await expect(page.getByText(/1\/1 · filled/)).toBeVisible();
 			await page.close();
 		}
+		await expect(observer.getByText("MINT · 1")).toHaveCount(0);
+		await observer.context().setOffline(false);
+		await expect(observer.getByText(/Live · Simulated/)).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(observer.getByText("MINT · 1")).toBeVisible();
+		await observer.close();
 	} finally {
 		await pool.query("update markets set status='paused' where id=$1", [id]);
 	}
