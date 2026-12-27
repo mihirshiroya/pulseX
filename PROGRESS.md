@@ -63,3 +63,9 @@ A rollback-only local profile of 1,920 admissions in 30 batches attributed 1,502
 ### Hosted test reporting
 
 GitHub returned HTTP 403 for runner log storage, including the first failed 30-second job. The load workflow now publishes only the host description, aggregate JSON and SQL verification status through GitHub Checks. The annotation filter was tested with both an allowed measurement and an unrelated private field. Earlier job status alone cannot establish latency.
+
+### Independent intake batches
+
+[Workspace rerun at e75d0b3](load/results/workspace-35.jsonl) after migration 012 completed 15,000 HTTP 200 responses, 7,500 trades, 7,500 socket samples and all 75 browser samples. It **failed** with 24,938 ms HTTP p95, 828 ms scheduling delay p95, 994 ms socket p95 and 901 ms browser p95. The ledger and post-drain invariants passed. The run issued orders for 30.01 seconds and responses took 55.38 seconds from the start. The intake queue had only one transaction in flight even across independent markets.
+
+The next intake change allows two batches of up to 32 orders, retaining the 64-order in-flight bound. Batches cannot overlap a wallet or market. Dispatch takes an ordered prefix of the waiting queue, so queued competitors cannot overtake one another. A database lock test verifies that an independent order can finish while an earlier batch waits. All 22 local tests passed.

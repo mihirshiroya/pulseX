@@ -24,31 +24,51 @@ type Pending = {
 	reject: (error: unknown) => void;
 };
 const waiting: Pending[] = [];
-let flushing = false;
-async function flush() {
-	if (flushing) return;
-	flushing = true;
-	try {
-		while (waiting.length) {
-			const batch = waiting.splice(0, 64);
-			try {
-				const { rows } = await pool.query({
-					name: "admit-v1",
-					text: "select admit_batch($1) as result",
-					values: [JSON.stringify(batch.map((item) => item.input))],
-				});
-				if (rows.length !== batch.length) throw Error("missing result");
-				batch.forEach(({ resolve, reject }, i) => {
-					const r = rows[i].result;
-					if (r.error) reject(Error(r.error));
-					else resolve(r);
-				});
-			} catch (e) {
-				for (const item of batch) item.reject(e);
-			}
+// Overlap database round trips only for disjoint wallets and markets.
+// Never skip a queued order or reorder competing reservations.
+const wallets = new Set<string>();
+const markets = new Set<string>();
+let active = 0;
+function flush() {
+	while (active < 2 && waiting.length) {
+		let count = 0;
+		for (const { input } of waiting) {
+			if (count === 32 || wallets.has(input.uid) || markets.has(input.market))
+				break;
+			count++;
 		}
+		if (!count) return;
+		const batch = waiting.splice(0, count);
+		for (const { input } of batch) {
+			wallets.add(input.uid);
+			markets.add(input.market);
+		}
+		active++;
+		void admit(batch);
+	}
+}
+async function admit(batch: Pending[]) {
+	try {
+		const { rows } = await pool.query({
+			name: "admit-v1",
+			text: "select admit_batch($1) as result",
+			values: [JSON.stringify(batch.map((item) => item.input))],
+		});
+		if (rows.length !== batch.length) throw Error("missing result");
+		batch.forEach(({ resolve, reject }, i) => {
+			const r = rows[i].result;
+			if (r.error) reject(Error(r.error));
+			else resolve(r);
+		});
+	} catch (e) {
+		for (const item of batch) item.reject(e);
 	} finally {
-		flushing = false;
+		for (const { input } of batch) {
+			wallets.delete(input.uid);
+			markets.delete(input.market);
+		}
+		active--;
+		flush();
 	}
 }
 const keySchema = z.string().min(1).max(100);
@@ -57,7 +77,7 @@ export async function place(uid: string, key: string, input: unknown) {
 	keySchema.parse(key);
 	return new Promise<Accepted>((resolve, reject) => {
 		waiting.push({ input: { uid, key, ...order }, resolve, reject });
-		if (!flushing && waiting.length === 1) setTimeout(flush, 8);
+		if (active < 2 && waiting.length === 1) setTimeout(flush, 8);
 	});
 }
 export function routes(api: Express, auth: RequestHandler) {
