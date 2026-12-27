@@ -566,3 +566,57 @@ form label > input,
 	color: var(--ink);
 	outline-offset: -2px;
 }
+.statement input {
+	flex: 1 1 210px;
+	max-width: 460px;
+	font-size: 14px;
+}
+.totals {
+	display: flex;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-bottom: 18px;
+	padding: 18px 22px;
+	background: linear-gradient(110deg, #281728, #151121 45%, #24192c);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	color: var(--dim);
+	font-size: 13px;
+}
+.totals div {
+	flex: 1 1 128px;
+}
+.totals b {
+	display: block;
+	font: 600 21px var(--display);
+	margin-top: 6px;
+	overflow-wrap: anywhere;
+}
+.orders .toolstrip select {
+	margin-left: 0;
+}
+.orders .row button.revisit,
+.holdings button.revisit {
+	font-size: 14px;
+	justify-content: flex-start;
+	text-align: left;
+	gap: 5px;
+	border: 0;
+	background: none;
+	padding: 5px 0;
+	overflow-wrap: anywhere;
+}
+.revisit svg,
+.revisit:hover {
+	color: var(--accent);
+}
+.holdings .row {
+	gap: 8px;
+}
+.holdings button.revisit {
+	flex: 1 1 45%;
+}
+.holdings button:not(.revisit) {
+	font-size: 12px;
+	padding: 7px 10px;
+}

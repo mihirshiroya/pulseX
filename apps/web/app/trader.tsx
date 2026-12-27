@@ -30,7 +30,8 @@ export type WalletData = {
 };
 
 export type User = { token: string; email: string; role: string };
-export type Entry = { tx: string; reason: string; amount: string; at: string };
+import { report, download, reasonLabel, type Entry } from "./history";
+export type { Entry };
 export type Stats = {
 	top: { user: string; total: number }[];
 	me?: { realized: number; unrealized: number };
@@ -148,6 +149,8 @@ type Props = {
 	user: User;
 	navigate: (page: string) => void;
 	signOut: () => void;
+	openMarket: (id: string) => void;
+	removeAlert: (id: string) => void;
 	cancel: (id: string) => void;
 };
 export function TraderViews({
@@ -160,13 +163,20 @@ export function TraderViews({
 	user,
 	navigate,
 	signOut,
+	openMarket,
+	removeAlert,
 	cancel,
 }: Props) {
 	const [direction, choose] = useState("All");
-	const entries = ledger.filter(
-		(l) =>
-			direction === "All" ||
-			(direction === "Credits" ? +l.amount > 0 : +l.amount < 0),
+	const [query, search] = useState("");
+	const [scope, filter] = useState("All");
+	const { entries, credits, debits, net } = report(ledger, query, direction);
+	const orders = wallet?.orders ?? [];
+	const working = (o: WalletData["orders"][number]) =>
+		o.status === "pending" || o.status === "open";
+	const count = orders.filter(working).length;
+	const visible = orders.filter(
+		(o) => scope === "All" || working(o) === (scope === "Working"),
 	);
 	const titleFor = (id: string) =>
 		markets.find((m) => m.id === id)?.title ?? "Market";
@@ -221,6 +231,33 @@ export function TraderViews({
 					))}
 				</div>
 			</div>
+			<div className="toolstrip statement">
+				<input
+					type="search"
+					aria-label="Search wallet"
+					value={query}
+					onChange={(e) => search(e.target.value)}
+					placeholder="Reason or transaction ID"
+				/>
+				<button
+					type="button"
+					disabled={!entries.length}
+					onClick={() => download(entries)}
+				>
+					Export CSV ({entries.length})
+				</button>
+			</div>
+			<div className="totals">
+				<div>
+					Credits<b className="yes">{signed(credits)} cr</b>
+				</div>
+				<div>
+					Debits<b className="no">{signed(-debits)} cr</b>
+				</div>
+				<div>
+					Net change<b>{signed(net)} cr</b>
+				</div>
+			</div>
 			<article className="ledger">
 				{!entries.length && (
 					<div className="empty">
@@ -239,9 +276,7 @@ export function TraderViews({
 								)}
 							</span>
 							<span>
-								<strong>
-									{l.reason === "signup" ? "Starting credits" : l.reason}
-								</strong>
+								<strong>{reasonLabel(l.reason)}</strong>
 								<small>{l.at ? new Date(l.at).toLocaleString() : ""}</small>
 							</span>
 						</span>
@@ -295,7 +330,14 @@ export function TraderViews({
 					)}
 					{wallet?.positions.map((p) => (
 						<div className="row" key={p.market + p.outcome}>
-							<span>{titleFor(p.market)}</span>
+							<button
+								className="revisit"
+								type="button"
+								onClick={() => openMarket(p.market)}
+							>
+								{titleFor(p.market)}
+								<ArrowUpRight size={14} />
+							</button>
 							<b className={p.outcome === "YES" ? "yes" : "no"}>
 								{p.qty} {p.outcome}
 							</b>
@@ -312,8 +354,23 @@ export function TraderViews({
 					)}
 					{stats?.watches.map((w) => (
 						<div className="row" key={w.market}>
-							<span>{w.title}</span>
+							<button
+								className="revisit"
+								type="button"
+								onClick={() => openMarket(w.market)}
+							>
+								{w.title}
+								<ArrowUpRight size={14} />
+							</button>
 							<b>YES ≥ {w.target} cr</b>
+							<button
+								type="button"
+								disabled={busy}
+								aria-label={"Remove alert for " + w.title}
+								onClick={() => removeAlert(w.market)}
+							>
+								Remove
+							</button>
 						</div>
 					))}
 				</article>
@@ -323,6 +380,19 @@ export function TraderViews({
 					<Ticket size={18} />
 					Orders
 				</h3>
+				<div className="toolstrip">
+					<select
+						value={scope}
+						onChange={(e) => filter(e.target.value)}
+						aria-label="Filter orders"
+					>
+						<option value="All">All ({orders.length})</option>
+						<option value="Working">Working ({count})</option>
+						<option value="Finished">Finished ({orders.length - count})</option>
+					</select>
+					<small>Up to 100 orders · Working first</small>
+				</div>
+				{orders.length > 0 && !visible.length && <p>No matching orders</p>}
 				{wallet && !wallet.orders.length && (
 					<div className="empty">
 						No orders yet
@@ -331,10 +401,17 @@ export function TraderViews({
 						</button>
 					</div>
 				)}
-				{wallet?.orders.map((o) => (
+				{visible.map((o) => (
 					<div className="row" key={o.id}>
 						<div>
-							<strong>{titleFor(o.market)}</strong>
+							<button
+								className="revisit"
+								type="button"
+								onClick={() => openMarket(o.market)}
+							>
+								{titleFor(o.market)}
+								<ArrowUpRight size={14} />
+							</button>
 							<small>
 								{o.action} {o.outcome} @ {o.price} cr
 							</small>

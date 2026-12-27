@@ -951,6 +951,27 @@ export default function Home() {
 					<Admin {...{ markets, api, run, busy, refresh, tell }} />
 				) : (
 					<TraderViews
+						openMarket={(key) => {
+							const target = markets.find((m) => m.id === key);
+							if (!target) {
+								tell("This market is unavailable.");
+								return;
+							}
+							showSaved(false);
+							changeSort("");
+							statusFilter(target.status);
+							search(target.title);
+							select(key);
+							more(12);
+							navigate("Markets");
+						}}
+						removeAlert={(key) =>
+							run(async () => {
+								await api("/me/watch", { market: key, target: null });
+								await sync();
+								tell("Alert removed");
+							})
+						}
 						{...{ page, wallet, ledger, stats, busy, markets, user, navigate }}
 						signOut={() =>
 							run(async () => {

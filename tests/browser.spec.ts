@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { pool } from "../packages/db";
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM } });
@@ -5,7 +6,7 @@ const origin = "http://localhost:" + (process.env.WEB_PORT || "3000");
 test("two traders mint one pair and a disconnected observer catches up", async ({
 	browser,
 }) => {
-	test.setTimeout(60000);
+	test.setTimeout(90000);
 	const title = "Launch " + crypto.randomUUID();
 	const id = (
 		await pool.query(
@@ -57,7 +58,7 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 			await expect(page.getByText("9,950 cr")).toBeVisible();
 			await page.getByText("Portfolio", { exact: true }).click();
 			await expect(page.getByText(/1\/1 · filled/)).toBeVisible();
-			await page.close();
+			if (page !== pages[0]) await page.close();
 		}
 		await expect(observer.getByText("MINT · 1")).toHaveCount(0);
 		await observer.context().setOffline(false);
@@ -66,6 +67,42 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		});
 		await expect(observer.getByText("MINT · 1")).toBeVisible();
 		await observer.close();
+		const trader = pages[0];
+		await trader.setViewportSize({ width: 390, height: 844 });
+		await trader.getByLabel("Filter orders").selectOption("Working");
+		await expect(trader.getByText("No matching orders")).toBeVisible();
+		await trader.getByLabel("Filter orders").selectOption("Finished");
+		await trader
+			.locator(".orders")
+			.getByRole("button", { name: title })
+			.click();
+		await expect(trader.getByRole("heading", { name: title })).toBeVisible();
+		await trader.getByRole("button", { name: "Watch price" }).click();
+		await trader.getByLabel("YES target in credits").fill("77");
+		await trader.getByText("Save alert").click();
+		await expect(trader.getByText("Price alert saved")).toBeVisible();
+		await trader.getByText("Portfolio", { exact: true }).click();
+		await trader
+			.getByRole("button", { name: "Remove alert for " + title })
+			.click();
+		await expect(trader.getByText("Alert removed")).toBeVisible();
+		await trader.reload();
+		await expect(trader.getByText("9,950 cr")).toBeVisible({ timeout: 15000 });
+		await trader.getByText("Portfolio", { exact: true }).click();
+		await expect(trader.getByText(/Use the bell/)).toBeVisible();
+		await trader.getByText("History", { exact: true }).click();
+		await trader.getByLabel("Search wallet").fill("reserve");
+		await trader.getByRole("button", { name: "Debits", exact: true }).click();
+		await expect(trader.locator(".totals")).toContainText("-50 cr");
+		const file = trader.waitForEvent("download");
+		await trader.getByText("Export CSV (1)").click();
+		const csv = await readFile(await (await file).path(), "utf8");
+		expect(csv.trim().split("\r\n")).toHaveLength(2);
+		expect(csv).toContain('"reserve",-50');
+		expect(
+			await trader.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(390);
+		await trader.close();
 	} finally {
 		await pool.query("update markets set status='paused' where id=$1", [id]);
 	}

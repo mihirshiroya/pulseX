@@ -20,9 +20,9 @@ PulseX uses simulated credits. This release keeps order submission, settlement a
 - [x] Show buy upside, downside and void payout at the limit.
 
 ## Account review
-- [ ] Reopen markets from positions, alerts and orders. Remove alerts directly.
-- [ ] Filter working and finished orders with accurate counts.
-- [ ] Search wallet history and summarize credits, debits and net movement.
-- [ ] Download only filtered entries as CSV with spreadsheet-safe text.
+- [x] Reopen markets from positions, alerts and orders. Remove alerts directly.
+- [x] Filter working and finished orders with accurate counts.
+- [x] Search wallet history and summarize credits, debits and net movement.
+- [x] Download only filtered entries as CSV with spreadsheet-safe text.
 
 Verify each group with tests and Chromium. Use the latest 100 entries returned by the wallet endpoint and label this limit. Book estimates are indicative and cannot predict queue changes or self-trade prevention.
