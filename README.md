@@ -1,6 +1,6 @@
 # PulseX
 
-[Watch the three-minute walkthrough](docs/demo.mp4)
+[Watch the three-minute walkthrough](docs/demo.mp4) · [Verification record and release gates](PROGRESS.md)
 
 Prediction market simulator with fictional credits only. No deposits, withdrawals, transfers between wallets, prizes or redemption. Seek legal advice before any public launch.
 
@@ -17,13 +17,13 @@ Void markets pay 50 credits on each side from escrow. Resolution requires the se
 
 After the API and consumers start, launch `pnpm bot` in another terminal to seed three fictional markets and quote through the API and recycle inventory with paired sells. Restart to create fresh bot accounts. Use localhost port 3000. For admin access register a local account and promote its ID in PostgreSQL, then sign in again. Never give a public self-registration endpoint an automatic admin role.
 
-Run `pnpm exec playwright test tests/browser.spec.ts` against running services with Playwright Chromium installed or set CHROMIUM to the browser executable. This creates demo accounts and a paused market. Unit and integration tests use temporary schemas in TEST_DATABASE_URL. Use a dedicated database and broker for development.
+Run `pnpm exec playwright test tests/browser.spec.ts` against running services with Playwright Chromium installed or set CHROMIUM to the browser executable. Use WEB_PORT for an alternate local web port. The test disconnects an observer, creates two demo accounts, verifies the fill and both portfolios, checks catch-up on reconnect and pauses the market. Unit and integration tests use temporary schemas in TEST_DATABASE_URL. Use a dedicated database and broker for development.
 
 Set DATABASE_URL, BROKER, REDIS_URL, JWT_SECRET and GOOGLE_CLIENT_ID as needed. The API generates an ephemeral signing key by default. Use a persistent random signing secret for shared deployments. The Google endpoint accepts a verified Google ID credential. The SQL migrations run via pg. The Prisma schema is a partial mapping for inspection, not the migration authority.
 
 ## Optional risk analysis
 
-In apps/ai install requirements.txt in a virtual environment, run `python -m unittest`, then `uvicorn main:app`. The admin report displays repeated counterparties and optional model outliers. Neither establishes account linkage or fraud. A null outlier list indicates service failure. Positions are capped at 2,000 per outcome including open purchases. Summaries use the rule, evidence and latest execution directly, without sending user data to a language model.
+In apps/ai install requirements.txt in a virtual environment, run `python -m unittest`, then `uvicorn main:app`. The admin report displays repeated counterparties and optional model outliers. Admins can separately record or revoke a link with evidence. Both actions are audited. Two trades trigger review for linked accounts and ten for other pairs. An alert alone cannot establish fraud. A null outlier list indicates service failure. Positions are capped at 2,000 per outcome including open purchases. Summaries stay local by default. See the optional integrations below.
 
 ## Observability
 
@@ -36,11 +36,14 @@ Local Linux cloud instance, 4 CPU quota (Xeon Platinum 8573C), 32 GiB memory lim
 | Check | Observed | Target |
 |---|---:|---:|
 | Matching, seeded 100k, p99 | 0.0211 ms | <5 ms |
-| HTTP order p95, k6 1.4.2 | 195.85 ms | <100 ms |
-| Accepted IOC orders (5 VUs sharing one wallet) | 100/100 | 100% |
-| Concurrent Socket.IO subscriptions, 5 seconds | 25/25 | 5,000 at scale |
+| HTTP order p95, k6 smoke after optimization | 53.14 ms | <100 ms |
+| HTTP order p95, 500 orders/s for 30 seconds | 80.03 ms | <100 ms |
+| Accepted and filled orders | 15,000 of 15,000 | 100% |
+| Minimum concurrent subscriptions | 5,000 | 5,000 |
+| Trade to socket p95, 7,500 samples | 242 ms | transport only |
+| Trade to browser p95, separate 40-trade run | 140 ms | <250 ms |
 
-The k6 latency threshold failed. This is a small contention test with one-credit, one-share IOC buys, not a throughput or browser benchmark. Requests serialize on a user lock and a market lock. Profile database wait times, consolidate reservation queries, index open orders and unsent events, then compare independent wallets before increasing load. The engine rewrites a growing JSON snapshot on each command. Move to periodic checkpoints with replay before attempting 500 orders/s. Trade-to-browser p95 remains unmeasured.
+The initial k6 smoke measured 195.85 ms p95 with five virtual users sharing one wallet. The [concurrent run](load/results/scale.jsonl) used a Node generator, 84 accounts and 100 markets. It measured HTTP order submission and socket receipt. The [Chromium run](load/results/browser.json) timed DOM updates plus two animation frames separately. Browser latency under full load and sustained performance beyond 30 seconds remain unverified. See [the verification record](PROGRESS.md) for revisions and earlier misses.
 
 For failure drills use a disposable Compose stack. Stop Redis, restart Kafka and start Redis again during bot activity. Wait for both consumers to rejoin. Kill the engine process and restart pnpm dev if Turbo exits. Stop bots and wait for the queue to drain. Run `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pulse pulse < load/verify.sql` against the selected demo database. The checks compare wallet balances, escrow, both sides of every pair, fills and event sequences.
 
@@ -66,7 +69,7 @@ flowchart LR
 
 One book per market normalizes NO prices to 100 minus price. PostgreSQL owns balances. Buying credits are moved into order-specific holds and settlement spends only from the holds. Selling locks shares. Resolution waits for the settled close marker. One relay reads committed rows in ID order. Engine offsets are acknowledged after a snapshot and result outbox commit together. Settlement checks sequence continuity and deduplicates by market and sequence. Use one partition per topic and keep broker and database state together. Replacing the Kafka log without rebuilding snapshots can invalidate stored offsets.
 
-The gateway uses full book snapshots rather than incremental deltas. Clients discard stale sequence numbers, fetch on subscription and periodically refresh to recover from missed notifications. Charts show up to 150 executions. GET /markets/:id/candles provides minute OHLC and volume. Rankings use average cost and mark positions at the latest YES price or its complement. Derived P&L can use fractional averages and never drives ledger entries.
+The gateway sends current price levels with incremental trades and a base sequence. Clients buffer updates while fetching a snapshot, discard stale sequences, and resync on gaps, reconnect and periodic refresh. Charts show recent executions or minute closes with volume. GET /markets/:id/candles provides minute OHLC and volume. Rankings use average cost and mark positions at the latest YES price or its complement. Derived P&L can use fractional averages and never drives ledger entries.
 
 ## Local image and kind
 
@@ -78,11 +81,11 @@ For a disposable kind cluster load the pulsex:local image via `kind load docker-
 
 The first load run missed the latency threshold. After restarting Kafka and Redis, both consumers rejoined and the pending count returned to zero. After killing the engine and restarting the application, a fresh two-trader browser test and load/verify.sql passed at 155 cumulative trades. The browser test also checks for a live Socket.IO connection through the Next.js proxy. The recording includes paused test markets from earlier runs. Fresh installations seed only the three fictional scenarios.
 
-The application is a local simulator. Use HTTPS and review authentication, access control, operational safety and legal requirements before considering external access. Google sign-in needs a client integration and credentials. The demo has no live financial data feed or external LLM. Deployment to a public host and cluster validation are separate from local image validation.
+The application is a local simulator. Use HTTPS and review authentication, access control, operational safety and legal requirements before considering external access. Google sign-in, Coinbase reference pricing and external summaries are optional. Live provider verification remains open. Keep the demo private.
 
 ### Concurrent order and socket test
 
-Use a dedicated private stack and export the same DATABASE_URL as the local API. Run `node load/scale.mjs` on Node 24. The generator registers traders through the normal public API (waiting for registration rate limits), creates 100 temporary markets, requires 5,000 acknowledged subscriptions and schedules opposing single-share GTC orders every 2 ms. It reports client response times, scheduling delay, socket delivery for one observer per market, actual fills and open connections. It pauses the test markets on completion. Set SECONDS_LOAD to extend the 10 second default. Run load/verify.sql after draining. The generator shares the application's CPU quota.
+Use a dedicated private stack and export the same DATABASE_URL as the local API. Run `SECONDS_LOAD=30 node load/scale.mjs` on Node 24. The generator registers traders through the normal public API (waiting for registration rate limits), creates 100 temporary markets, requires 5,000 acknowledged subscriptions and schedules opposing single-share GTC orders every 2 ms. It reports client response times, scheduling delay, socket delivery for one observer per market, actual fills and open connections. It pauses the test markets on completion. Set SECONDS_LOAD to extend the 10 second default. Run load/verify.sql after draining. The generator shares the application's CPU quota.
 
 On the initial run 4,994/5,000 requests were accepted, with a p95 of 11,909 ms. PostgreSQL reported deadlocks between admission row locks and settlement foreign key checks. Changing the user and market locks to FOR NO KEY UPDATE preserved serialization with state changes. The next run accepted and filled all 5,000 orders, producing exactly 2,500 trades, but p95 was still 4,503 ms. Both runs kept all 5,000 subscriptions. The second run overlapped idle sockets from the first during drain. The 100-order k6 smoke p95 improved from 149.6 to 53.14 ms before the scale tests.
 

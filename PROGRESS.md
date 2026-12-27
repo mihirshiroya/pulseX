@@ -1,25 +1,25 @@
 # PulseX verification and remaining work
 
-Reconciled against origin/main at 8d7dccc. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
+Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
 ## PRD checks in order
 
 | Step | Evidence and scope |
 |---|---|
-| 1 | pnpm lock, Compose, Turbo and CI workflow present. Local checks pass. GitHub Actions confirmed for a09864e. Check the latest SHA after every push. |
+| 1 | pnpm lock, Compose, Turbo and CI workflow present. Local checks pass. GitHub Actions passed at 085b077. The [expanded workflow](https://github.com/mihirshiroya/pulseX/actions/runs/52061884827) passed at 873d353 and included the Python anomaly test, production web build and three-browser scenario with the AI server absent. |
 | 2 | Matching examples and fast-check invariants. 100,000 seeded orders measured 0.0211 ms p99 on Node 24.22.3. |
-| 3 | Immutable double-entry ledger, rollback checks and 100-way reservation tests. SQL migrations are authoritative. Prisma mapping is partial. |
+| 3 | Immutable double-entry ledger, rollback checks and 100-way reservation tests. SQL migrations are authoritative. Prisma schema validation passed using the schema WASM package. All 70 base table column names matched PostgreSQL. The candles view and database constraints remain in SQL. Native Prisma engine download returned HTTP 403. |
 | 4 | Rotation, Google subject binding, roles and lifecycle tests. Google provider mocked. Draft edit and deletion, scheduler races and ordered closing are covered by tests. |
 | 5–7 | Intake, command batches, replay, close, settlement, escrow and idempotent payouts tested. Engine checkpoints every batch with a durable event outbox. SIGKILL drill interrupted all three processes after 15, 18 and 21 submissions. Recovery matched 201 events, one open order and 100 trades. The close fence and post-drain SQL checks passed. |
 | 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. BTC reference parsing and failure behavior covered by fixtures. Live provider check returned HTTP 403. Playwright verified two traders and a third disconnected browser that recovered the missed fill after reconnecting. A separate 40-trade Chromium run measured 140 ms p95 to DOM update plus two animation frames (68–218 ms). This was not concurrent with the 5,000-socket test. |
 | 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Admin-reviewed pairs require evidence. Two executions flag a linked pair, ten flag other frequent counterparties. Link and unlink actions are audited. Alerts never automatically suspend traders. |
 | 12 | Prometheus targets and Grafana provisioned. Prometheus returned both Kafka lag series and live order-to-gateway samples. All nine dashboard queries were accepted. FastAPI also flagged a synthetic volume spike over HTTP. |
 | 13 | Concurrent scale test and ledger reconciliation passed as recorded below. Keep API, socket and browser measurements separate. |
-| 14 | Private demo, Docker build and three-minute walkthrough. Validate current packaging. Kubernetes resources passed strict schema validation, runtime blocked. |
+| 14 | Private demo on localhost port 3000 with three active markets. ffprobe confirmed the 180-second walkthrough. Compose config passed. The offline Node 24 Docker build at 085b077 passed. Its production Next.js server on loopback port 3010 passed a socket subscription and the three-browser test against the running workspace backend. The temporary web container was stopped. Two Kubernetes resources passed strict 1.34 schema validation. Cluster execution remains blocked. |
 
 ## Concurrent load evidence
 
-The service processes ran the admission, batching, projector and ranking changes through a9f05d2. The later Google and summary UI were not part of this benchmark. See [the recorded output](load/results/scale.jsonl). Node 24.22.3, Xeon Platinum 8573C, four CPU quota, 32 GiB memory limit. PostgreSQL 17, Redis 8, Kafka 4 and load generator shared the host. API ran in production mode. No durability or rate limits were disabled.
+The service processes ran the admission, batching, projector and ranking changes through a9f05d2. The benchmark predates subsequent changes including Google sign-in, summaries and additional telemetry. No full-load result is claimed for those revisions. See [the recorded output](load/results/scale.jsonl). Node 24.22.3, Xeon Platinum 8573C, four CPU quota, 32 GiB memory limit. PostgreSQL 17, Redis 8, Kafka 4 and load generator shared the host. API ran in production mode. No durability or rate limits were disabled.
 
 Run with a dedicated database and matching broker, the local stack started and DATABASE_URL exported. Use `SECONDS_LOAD=30 node load/scale.mjs` and then run load/verify.sql after drain. The 84 accounts registered before timing. Each of 100 markets had 50 acknowledged Socket.IO consumers. Requests alternate one-share YES and NO limit buys at 50. This measures a distributed workload, not one hot market or a soak test.
 
@@ -36,7 +36,11 @@ Run with a dedicated database and matching broker, the local stack started and D
 
 The post-run SQL checks passed for balance reconciliation, escrow, fill totals, event continuity and drain. The initial full-scale run saw deadlocks. Later short runs had p95 values of 4,503, 195, 297 and 144 ms across different code and fan-out settings. The final 30-second result is a measured pass, not a universal latency guarantee. The 242 ms measurement excludes DOM rendering.
 
-## Gates
+## Remaining verification and approval gates
+
+- The standard Docker build failed inside Docker during npm DNS resolution (EAI_AGAIN). The tested fallback uses the installed Linux x64 dependencies from the frozen lockfile. A fresh online image build and the entire Compose application running together in containers remain unverified.
+- The optional Coinbase spot request returned HTTP 403 here. BTC quoting stays opt-in and skips unavailable prices. No successful live quote is claimed.
+- The local generator limits runs to 60 seconds and loopback services. A longer check needs sustained workload support and browser observers during load. The current HTTP result applies to order submission only. One-market contention, a sustained soak and simultaneous full-load browser rendering remain unverified.
 
 - Google needs an OAuth client ID and authorized origin for live verification. External summaries require explicit opt-in and a provider key. Keep credentials out of Git and chat.
 - Rootless kind reports that systemd Delegate=yes is required. There is no systemd user bus in this workspace. Do not change host privileges to bypass this.
