@@ -1,3 +1,5 @@
+import { summarize } from "./summary";
+import { rateLimit } from "express-rate-limit";
 import type { Express } from "express";
 import { pool } from "../../packages/db";
 export function risk(api: Express) {
@@ -28,32 +30,27 @@ select a.*,coalesce(max(m.jump),0) as jump from activity a join orders o using(u
 			res.json({ pairs, outliers: null });
 		}
 	});
-	api.get("/markets/:id/summary", async (req, res) => {
-		const m = (
-			await pool.query(
-				"select title,rule,evidence from markets where id=$1 and status!='draft'",
-				[req.params.id],
-			)
-		).rows[0];
-		if (!m) {
-			res.sendStatus(404);
-			return;
-		}
-		const trades = (
-			await pool.query(
-				"select price,seq from trades where market=$1 order by seq desc limit 1",
-				[req.params.id],
-			)
-		).rows;
-		res.json({
-			summary:
-				m.title +
-				" — " +
-				m.rule +
-				(trades.length
-					? " Latest YES execution " + trades[0].price + " credits."
-					: ""),
-			sources: [{ rule: m.rule, evidence: m.evidence }, ...trades],
-		});
-	});
+	api.get(
+		"/markets/:id/summary",
+		rateLimit({ limit: 15, windowMs: 60000 }),
+		async (req, res) => {
+			const m = (
+				await pool.query(
+					"select title,rule,evidence from markets where id=$1 and status!='draft'",
+					[req.params.id],
+				)
+			).rows[0];
+			if (!m) {
+				res.sendStatus(404);
+				return;
+			}
+			const trades = (
+				await pool.query(
+					"select price,seq from trades where market=$1 order by seq desc limit 1",
+					[req.params.id],
+				)
+			).rows;
+			res.json(await summarize({ ...m, trade: trades[0] }));
+		},
+	);
 }

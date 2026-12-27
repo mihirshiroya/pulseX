@@ -55,6 +55,12 @@ export default function Home() {
 		me?: { realized: number; unrealized: number };
 		watches: { market: string; title: string; target: number; price: number }[];
 	}>();
+	const [brief, setBrief] = useState<{
+		id: string;
+		summary: string;
+		sources: string[];
+		mode: string;
+	}>();
 	const [report, display] = useState("");
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
@@ -334,6 +340,34 @@ export default function Home() {
 											)}
 										</svg>
 										<p>{market.rule}</p>
+										<button
+											type="button"
+											onClick={() =>
+												run(async () =>
+													setBrief({
+														...(await api("/markets/" + id + "/summary")),
+														id,
+													}),
+												)
+											}
+										>
+											Market summary
+										</button>
+										{brief?.id === id && (
+											<section>
+												<small>
+													{brief.mode === "model"
+														? "AI summary"
+														: "Stored market facts"}
+												</small>
+												<p>{brief.summary}</p>
+												<ol>
+													{brief.sources.map((s) => (
+														<li key={s}>{s}</li>
+													))}
+												</ol>
+											</section>
+										)}
 										{user && (
 											<button
 												type="button"
