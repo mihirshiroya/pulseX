@@ -1,3 +1,4 @@
+import { observeLag } from "../../packages/contracts/lag";
 import { instrument } from "../../packages/contracts/metrics";
 import { risk } from "./risk";
 import { analytics } from "./analytics";
@@ -262,7 +263,7 @@ export async function create(verify = verifyGoogle) {
 				"select * from positions where userid=$1 and qty>0",
 			),
 			orders: await query(
-				"select * from orders where userid=$1 order by (status in ('pending','open')) desc limit 100",
+				"select * from orders where userid=$1 order by (status in ('pending','open')) desc, accepted_at desc nulls last limit 100",
 			),
 		});
 	});
@@ -288,6 +289,6 @@ export async function create(verify = verifyGoogle) {
 	await app.init();
 	return app;
 }
-if (require.main === module) instrument(9464);
+if (require.main === module) observeLag(instrument(9464));
 if (require.main === module)
 	create().then((app) => app.listen(4000, "127.0.0.1"));

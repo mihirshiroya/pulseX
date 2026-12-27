@@ -35,6 +35,7 @@ model migrations {
 id String @id
 }
 model orders {
+accepted_at DateTime? @default(dbgenerated()) @db.Timestamptz(6)
 id String @id @default(dbgenerated())
 userid String
 market String

@@ -13,7 +13,7 @@ Reconciled against origin/main at 8d7dccc. No earlier progress file existed ther
 | 5–7 | Intake, command batches, replay, close, settlement, escrow and idempotent payouts tested. Engine checkpoints every batch with a durable event outbox. SIGKILL drill interrupted all three processes after 15, 18 and 21 submissions. Recovery matched 201 events, one open order and 100 trades. The close fence and post-drain SQL checks passed. |
 | 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. BTC reference parsing and failure behavior covered by fixtures. Live provider check returned HTTP 403. Current Playwright two-trader flow passed. A separate 40-trade Chromium run measured 140 ms p95 to DOM update plus two animation frames (68–218 ms). This was not concurrent with the 5,000-socket test. |
 | 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Admin-reviewed pairs require evidence. Two executions flag a linked pair, ten flag other frequent counterparties. Link and unlink actions are audited. Alerts never automatically suspend traders. |
-| 12 | Prometheus targets and Grafana provisioned. Check lag and timing coverage. |
+| 12 | Prometheus targets and Grafana provisioned. Prometheus returned both Kafka lag series and live order-to-gateway samples. All nine dashboard queries were accepted. FastAPI also flagged a synthetic volume spike over HTTP. |
 | 13 | Concurrent scale test and ledger reconciliation passed as recorded below. Keep API, socket and browser measurements separate. |
 | 14 | Private demo, Docker build and three-minute walkthrough. Validate current packaging. Kubernetes resources passed strict schema validation, runtime blocked. |
 

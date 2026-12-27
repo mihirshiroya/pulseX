@@ -14,7 +14,7 @@ export async function snapshots(
  from orders where market=m.id and status='open' group by 1,2 order by 1
  ) level) as book,
  array(select to_jsonb(t) from (
- select price,qty,seq,at,kind,taker as correlation from trades where market=m.id and seq>m.previous order by seq desc limit 150
+ select t.price,t.qty,t.seq,t.at,t.kind,t.taker as correlation,o.accepted_at from trades t join orders o on o.id=t.taker where t.market=m.id and t.seq>m.previous order by t.seq desc limit 150
  ) t) as trades
  from unnest($1::text[], $2::int[]) m(id,previous)`,
 			[ids, ids.map((id) => previous.get(id) ?? 0)],

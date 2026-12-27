@@ -99,3 +99,7 @@ Run `node --import tsx load/recovery.ts` from the workspace root on a dedicated 
 To opt into the public reference feed, set BTC_USD_STRIKE to a positive USD value for the bot process. It creates a 24-hour BTC scenario and requests Coinbase BTC-USD spot prices. Quote changes use a bounded heuristic. The bot skips this market if the source fails. The operator must supply evidence for resolution or void the market. The default bot uses only synthetic scenarios.
 
 Run `node load/browser.mjs` with DATABASE_URL set on the local stack for browser timing. Set CHROMIUM if needed. An observer waits for each new trade in the DOM and two animation frames. The measurement starts at the database trade timestamp. Host and browser clocks must agree. This test creates two users and 40 pairs, then pauses the test market.
+
+### Trace a slow fill
+
+Start from the taker X-Correlation-ID and find its intake, match, trade-to-gateway and order-to-gateway JSON records. Rising outbox age points to the relay. Kafka lag by topic separates unprocessed commands from unsettled engine events. Compare match time with both gateway panels. Order-to-gateway starts at the taker row insertion, while trade-to-gateway starts at trade insertion. These timings include settlement commit and coalescing, and exclude browser painting. Initial historical snapshots are excluded.

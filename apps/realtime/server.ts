@@ -10,13 +10,26 @@ export async function gateway(port: number, channel = "pulse") {
 	const reported = new Map<string, number>();
 	redis.on("message", (_, msg) => {
 		const { room, data } = JSON.parse(msg);
-		if (data?.trades?.[0] && reported.get(room) !== data.trades[0].seq) {
-			reported.set(room, data.trades[0].seq);
-			record(
-				"pulse_trade_gateway_ms",
-				Date.now() - Date.parse(data.trades[0].at),
-				data.trades[0].correlation,
-			);
+		const previous = reported.get(room);
+		if (data?.trades?.length) {
+			// A reconnect snapshot includes historical trades. Measure deltas only.
+			if (data.base !== undefined)
+				for (const trade of data.trades) {
+					if (previous !== undefined && trade.seq <= previous) continue;
+					const now = Date.now();
+					record(
+						"pulse_trade_gateway_ms",
+						now - Date.parse(trade.at),
+						trade.correlation,
+					);
+					if (trade.accepted_at)
+						record(
+							"pulse_order_gateway_ms",
+							now - Date.parse(trade.accepted_at),
+							trade.correlation,
+						);
+				}
+			reported.set(room, Math.max(previous ?? 0, data.trades[0].seq));
 		}
 		io.to(room).emit(data ? "book" : "wallet", data);
 	});
