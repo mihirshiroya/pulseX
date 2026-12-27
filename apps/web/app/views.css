@@ -396,3 +396,88 @@ form label > input,
 		font-size: 11px;
 	}
 }
+.admin,
+.management,
+.pair {
+	display: grid;
+	gap: 18px;
+	align-items: start;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.management {
+	grid-template-columns: minmax(320px, 1fr) minmax(0, 1.9fr);
+}
+.pair {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin h2,
+.ops,
+.admin .between {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.admin h2 svg,
+.admin summary,
+.admin button[aria-pressed="true"],
+.admin .ops button:last-child:not(.primary) {
+	color: var(--accent);
+}
+.admin summary,
+.admin input,
+.admin select {
+	margin-top: 9px;
+}
+.admin summary {
+	padding-top: 10px;
+	font-size: 14px;
+}
+.admin input[type="checkbox"] {
+	width: auto;
+	accent-color: var(--accent);
+}
+.admin article > input {
+	margin: 18px 0;
+}
+.admin details form,
+.admin .row form,
+.report {
+	padding: 16px;
+	background: var(--inset);
+	border-radius: var(--control);
+	width: 100%;
+	margin-top: 12px;
+}
+.admin small {
+	display: block;
+	color: var(--dim);
+	margin-top: 5px;
+}
+.admin .row {
+	gap: 14px;
+	padding: 16px 0;
+}
+.admin .row button {
+	text-transform: capitalize;
+	font-size: 13px;
+	padding: 9px 14px;
+}
+.report {
+	max-height: 380px;
+	overflow: auto;
+}
+@media (max-width: 850px) {
+	.management,
+	.pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.admin .ops {
+		gap: 6px;
+	}
+	.ops button {
+		padding: 9px;
+		font-size: 13px;
+	}
+}

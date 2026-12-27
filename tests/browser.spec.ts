@@ -70,3 +70,68 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		await pool.query("update markets set status='paused' where id=$1", [id]);
 	}
 });
+
+test("mobile admin can inspect risk and confirm a settlement with evidence", async ({
+	page,
+}) => {
+	test.setTimeout(60000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const id = crypto.randomUUID();
+	const examples: Record<string, unknown> = {
+		"/auth/refresh": {
+			email: "admin@example.org",
+			role: "admin",
+			token: "preview",
+		},
+		"/me/portfolio": { balance: 100, positions: [], orders: [] },
+		"/me/ledger": [],
+		"/me/stats": { me: { realized: 0, unrealized: 0 }, watches: [], top: [] },
+		"/admin/markets": [
+			{
+				id,
+				status: "closed",
+				title: "Test settlement",
+				rule: "Verified result",
+				closes: new Date().toISOString(),
+				drained: true,
+			},
+		],
+		"/admin/risk": { pairs: [], outliers: null },
+	};
+	for (const [path, json] of Object.entries(examples))
+		await page.route(origin + path, (r) => r.fulfill({ json }));
+	const submissions: unknown[] = [];
+	await page.route(origin + "/admin/markets/" + id + "/resolve", (route) => {
+		submissions.push(route.request().postDataJSON());
+		return route.fulfill({ json: {} });
+	});
+	await page.goto(origin);
+	const click = (name: string) =>
+		page.getByRole("button", { name, exact: true }).click();
+	await click("Admin");
+	await expect(page.getByText("Test settlement", { exact: true })).toBeVisible({
+		timeout: 15000,
+	});
+	await click("Risk alerts");
+	await expect(page.getByText("Activity analysis unavailable.")).toBeVisible();
+	const filter = page.getByLabel("Filter markets");
+	await filter.fill("absent");
+	await expect(page.getByText("No matching markets.")).toBeVisible();
+	await filter.clear();
+	await click("resolve");
+	await click("Cancel");
+	expect(submissions).toEqual([]);
+	await click("resolve");
+	await page.getByLabel("Outcome").selectOption("VOID");
+	await page
+		.getByLabel("Evidence", { exact: true })
+		.filter({ visible: true })
+		.fill("Official cancellation");
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth),
+	).toBeLessThanOrEqual(390);
+	await click("Confirm resolve");
+	await expect
+		.poll(() => submissions)
+		.toEqual([{ outcome: "VOID", evidence: "Official cancellation" }]);
+});

@@ -53,16 +53,7 @@ function date(value: string, year = false) {
 	});
 }
 import { io } from "socket.io-client";
-type Market = {
-	id: string;
-	title: string;
-	rule: string;
-	outcome?: string;
-	evidence?: string;
-	drained: boolean;
-	status: string;
-	closes: string;
-};
+import { Admin, type Market } from "./admin";
 import {
 	advance,
 	type Snap,
@@ -91,7 +82,6 @@ export default function Home() {
 		sources: string[];
 		mode: string;
 	}>();
-	const [draft, edit] = useState<Market>();
 	const [query, search] = useState("");
 	const [filter, statusFilter] = useState("active");
 	const [limitRows, more] = useState(12);
@@ -104,7 +94,6 @@ export default function Home() {
 	const [candles, chart] = useState<
 		{ minute: string; volume: string; close: number }[]
 	>([]);
-	const [report, display] = useState("");
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
 		[side, pick] = useState("YES"),
@@ -148,10 +137,11 @@ export default function Home() {
 			throw Error("Check your inputs, market status and available balance.");
 		return response.status === 202 ? null : response.json();
 	}
-	async function refresh() {
+	async function refresh(signal?: AbortSignal) {
 		const list: Market[] = await api(
 			user?.role === "admin" ? "/admin/markets" : "/markets",
 		);
+		if (signal?.aborted) return;
 		setMarkets(list);
 		select((current) => current || list[0]?.id || "");
 	}
@@ -173,13 +163,18 @@ export default function Home() {
 		return () => clearInterval(timer);
 	}, []);
 	useEffect(() => {
-		refresh();
-		sync();
-		const timer = setInterval(() => {
-			refresh();
-			sync();
-		}, 10000);
-		return () => clearInterval(timer);
+		const controller = new AbortController();
+		function poll() {
+			Promise.all([refresh(controller.signal), sync()]).catch(() => {
+				if (!controller.signal.aborted) live(false);
+			});
+		}
+		poll();
+		const timer = setInterval(poll, 10000);
+		return () => {
+			controller.abort();
+			clearInterval(timer);
+		};
 	}, [token]);
 	useEffect(() => {
 		set(blank);
@@ -215,6 +210,7 @@ export default function Home() {
 			try {
 				const fresh = await api("/markets/" + id + "/snapshot");
 				if (active && fresh.seq >= current.seq) {
+					live(socket.connected);
 					current = fresh;
 					set(current);
 				}
@@ -226,14 +222,18 @@ export default function Home() {
 			}
 		}
 		load();
+		const updateWallet = () =>
+			sync().catch(() => {
+				if (active) live(false);
+			});
 		socket.on("connect", () => {
 			live(true);
 			socket.emit("market:subscribe", id, load);
-			sync();
+			updateWallet();
 		});
 		socket.on("disconnect", () => live(false));
 		socket.on("book", update);
-		socket.on("wallet", sync);
+		socket.on("wallet", updateWallet);
 		const timer = setInterval(load, 10000);
 		return () => {
 			active = false;
@@ -265,14 +265,6 @@ export default function Home() {
 				.map((c) => ({ price: c.close, at: c.minute }))
 		: data.trades.slice().reverse();
 	const last = data.trades[0]?.price;
-	const field = (name: string) => (
-		<input
-			required
-			name={name}
-			placeholder={name}
-			type={name === "password" ? "password" : "text"}
-		/>
-	);
 	async function run(fn: () => Promise<void>) {
 		if (busy) return;
 		setBusy(true);
@@ -801,143 +793,7 @@ export default function Home() {
 						}
 					/>
 				) : page === "Admin" ? (
-					<article>
-						<button
-							type="button"
-							onClick={() =>
-								run(async () =>
-									display(JSON.stringify(await api("/admin/risk"), null, 2)),
-								)
-							}
-						>
-							Risk alerts
-						</button>
-						<button
-							type="button"
-							onClick={() =>
-								run(async () =>
-									display(JSON.stringify(await api("/admin/audit"), null, 2)),
-								)
-							}
-						>
-							Audit log
-						</button>
-						<pre style={{ overflow: "auto" }}>{report}</pre>
-						<details>
-							<summary>Review a linked account pair</summary>
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									const values = new FormData(e.currentTarget);
-									run(async () => {
-										const result = await api("/admin/links", {
-											...Object.fromEntries(values),
-											remove: values.has("remove"),
-										});
-										display(JSON.stringify(result, null, 2));
-									});
-								}}
-							>
-								{field("first")}
-								{field("second")}
-								{field("evidence")}
-								<label>
-									Remove link
-									<input type="checkbox" name="remove" />
-								</label>
-								<button type="submit">Save review</button>
-							</form>
-						</details>
-						<form
-							key={draft?.id || "new"}
-							onSubmit={(e) => {
-								e.preventDefault();
-								const f = Object.fromEntries(new FormData(e.currentTarget));
-								run(async () => {
-									await api(
-										draft
-											? "/admin/markets/" + draft.id + "/edit"
-											: "/admin/markets",
-										{
-											...f,
-											closes: new Date(String(f.closes) + "Z").toISOString(),
-										},
-									);
-									edit(undefined);
-									await refresh();
-								});
-							}}
-						>
-							<label>
-								Question
-								<input required name="title" defaultValue={draft?.title} />
-							</label>
-							<label>
-								Resolution rule
-								<input required name="rule" defaultValue={draft?.rule} />
-							</label>
-							<label>
-								Close time (UTC)
-								<input
-									required
-									type="datetime-local"
-									name="closes"
-									defaultValue={draft?.closes.slice(0, 16)}
-								/>
-							</label>
-							<button type="submit">
-								{draft ? "Save draft" : "Create draft"}
-							</button>
-							{draft && (
-								<button type="button" onClick={() => edit(undefined)}>
-									Cancel edit
-								</button>
-							)}
-						</form>
-						{markets.map((m) => (
-							<div className="row" key={m.id}>
-								{m.title} · {m.status}
-								{(m.status === "draft"
-									? ["edit", "delete", "publish"]
-									: m.status === "active"
-										? ["pause", "close"]
-										: m.status === "paused"
-											? ["publish", "close"]
-											: m.status === "closed" && m.drained
-												? ["resolve"]
-												: []
-								).map((a) => (
-									<button
-										type="button"
-										key={a}
-										onClick={() =>
-											run(async () => {
-												if (a === "edit") {
-													edit(m);
-													return;
-												}
-												if (a === "delete" && !confirm("Delete this draft?"))
-													return;
-												if (draft?.id === m.id) edit(undefined);
-												await api(
-													"/admin/markets/" + m.id + "/" + a,
-													a === "resolve"
-														? {
-																outcome: prompt("YES, NO or VOID"),
-																evidence: prompt("Evidence"),
-															}
-														: {},
-												);
-												await refresh();
-											})
-										}
-									>
-										{a}
-									</button>
-								))}
-							</div>
-						))}
-					</article>
+					<Admin {...{ markets, api, run, busy, refresh, tell }} />
 				) : (
 					<TraderViews
 						{...{ page, wallet, ledger, stats, busy, markets, user, navigate }}
