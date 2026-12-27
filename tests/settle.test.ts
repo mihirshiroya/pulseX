@@ -1,3 +1,4 @@
+import { repeatedPairs } from "../apps/api/risk";
 import { performanceTable, ranks } from "../apps/api/analytics";
 import { tx, postTransaction, pool } from "../packages/db";
 import { settle, resolve } from "../apps/worker/settle";
@@ -63,6 +64,11 @@ test("mint, transfer, burn, improvement, replay, close and payout", async () => 
 	for (let i = 0; i < 2; i++)
 		await tx((c) => resolve(c, market, "YES", "test result"));
 	assert.equal(await balance(a), 545);
+	await pool.query(
+		"insert into account_links values(least($1::text,$2::text),greatest($1::text,$2::text),'test')",
+		[a, b],
+	);
+	assert.equal((await repeatedPairs()).length, 0);
 	const scores = await performanceTable();
 	const board = await ranks();
 	for (const score of scores)
@@ -74,4 +80,42 @@ test("mint, transfer, burn, improvement, replay, close and payout", async () => 
 		0,
 	);
 	assert.equal(await balance("escrow:" + market), 0);
+});
+test("two distinct executions flag a reviewed pair without blocking trading", async () => {
+	const a = crypto.randomUUID(),
+		b = crypto.randomUUID(),
+		market = crypto.randomUUID();
+	await tx(async (c) => {
+		for (const id of [a, b]) {
+			await c.query("insert into users(id,email) values($1,$1)", [id]);
+			await postTransaction(c, "issuer", id, 500, "grant");
+		}
+		await c.query(
+			"insert into markets(id,title,rule,status,closes) values($1,'risk','test','active',now()+interval '1 hour')",
+			[market],
+		);
+		await c.query(
+			"insert into account_links values(least($1::text,$2::text),greatest($1::text,$2::text),'reviewed')",
+			[a, b],
+		);
+	});
+	const book = new Book();
+	for (let i = 0; i < 4; i++) {
+		const userId = i % 2 ? a : b;
+		const o = await place(userId, String(i), {
+			market,
+			action: "BUY",
+			price: 50,
+			qty: 1,
+			tif: "GTC",
+			outcome: i % 2 ? "YES" : "NO",
+		});
+		for (const event of book.place({ ...o, userId }))
+			await settle({ ...event, marketId: market });
+	}
+	const alert = (await repeatedPairs()).find(
+		(p) => p.first === a || p.second === a,
+	);
+	assert.equal(alert.linked, true);
+	assert.equal(alert.trades, 2);
 });

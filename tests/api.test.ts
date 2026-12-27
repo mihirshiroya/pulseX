@@ -30,6 +30,27 @@ test("rotation, role and lifecycle", async (t) => {
 	assert.equal((await post("/auth/refresh", {}, cookie)).status, 400);
 	assert.equal((await post("/admin/markets")).status, 403);
 	await pool.query("update users set role='admin' where id=$1", [user.id]);
+	const other = crypto.randomUUID();
+	await pool.query("insert into users(id,email) values($1,$1)", [other]);
+	const pair = {
+		first: other,
+		second: user.id,
+		evidence: "Confirmed test link",
+	};
+	assert.equal((await post("/admin/links", pair)).status, 200);
+	assert.equal(
+		(await post("/admin/links", { ...pair, remove: true })).status,
+		200,
+	);
+	assert.equal(
+		(
+			await pool.query(
+				"select * from audit where actor=$1 and action in ('link','unlink')",
+				[user.id],
+			)
+		).rowCount,
+		2,
+	);
 	const market = await (
 		await post("/admin/markets", {
 			title: "Test only",

@@ -103,3 +103,10 @@ model watches {
  target Int?
  @@id([userid,market])
 }
+
+model account_links {
+  first_id String
+  second_id String
+  evidence String
+  @@id([first_id,second_id])
+}

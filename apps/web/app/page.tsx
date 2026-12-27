@@ -680,6 +680,31 @@ export default function Home() {
 							Audit log
 						</button>
 						<pre style={{ overflow: "auto" }}>{report}</pre>
+						<details>
+							<summary>Review a linked account pair</summary>
+							<form
+								onSubmit={(e) => {
+									e.preventDefault();
+									const values = new FormData(e.currentTarget);
+									run(async () => {
+										const result = await api("/admin/links", {
+											...Object.fromEntries(values),
+											remove: values.has("remove"),
+										});
+										display(JSON.stringify(result, null, 2));
+									});
+								}}
+							>
+								{field("first")}
+								{field("second")}
+								{field("evidence")}
+								<label>
+									Remove link
+									<input type="checkbox" name="remove" />
+								</label>
+								<button type="submit">Save review</button>
+							</form>
+						</details>
 						<form
 							key={draft?.id || "new"}
 							onSubmit={(e) => {
