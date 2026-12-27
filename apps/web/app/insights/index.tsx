@@ -8,6 +8,9 @@ import {
 } from "../../../../packages/contracts/insights";
 import { type Market } from "../admin";
 import { project, stamp, summarize, type Outcome } from "./model";
+import { downloadCsv } from "../csv";
+import { seriesCsv } from "./model";
+import { ComparePicker, Comparison } from "./compare";
 import { Plot } from "./plot";
 
 type Props = {
@@ -17,18 +20,24 @@ type Props = {
 };
 export function Insights({ markets, initial, openMarket }: Props) {
 	const options = markets.filter((m) => m.status !== "draft");
-	const [primary, choose] = useState(initial);
+	const [selection, select] = useState([initial]);
+	const [primary, ...rest] = selection;
 	const id = options.find((m) => m.id === primary)?.id ?? options[0]?.id;
+	const ids = [
+		id,
+		...rest.filter((v) => v !== id && options.some((m) => m.id === v)),
+	];
+	function choose(target: string) {
+		select(ids.map((v) => (v === id ? target : v === target ? id : v)));
+	}
 	const [range, period] = useState<WindowKey>("1h");
 	const [anchor, align] = useState("latest");
 	const [side, pick] = useState<Outcome>("YES");
 	const [version, refresh] = useState(0);
 	const [result, setResult] = useState<{ key: string; data?: Snapshot }>();
-	const path =
-		"/markets/" +
-		encodeURIComponent(id) +
-		"/insights?" +
-		new URLSearchParams({ range, anchor });
+	const params = new URLSearchParams({ range, anchor });
+	for (const market of ids.slice(1)) params.append("compare", market);
+	const path = "/markets/" + encodeURIComponent(id) + "/insights?" + params;
 	const key = path + "#" + version;
 	useEffect(() => {
 		if (!id) return;
@@ -89,9 +98,11 @@ export function Insights({ markets, initial, openMarket }: Props) {
 					<RefreshCw size={16} />
 				</button>
 			</div>
+			<ComparePicker select={select} markets={options} ids={ids} />
 			{data ? (
 				<Study
 					key={key}
+					choose={choose}
 					snapshot={data}
 					side={side}
 					pick={pick}
@@ -145,11 +156,13 @@ function Metrics({ series }: { series: Series }) {
 	);
 }
 function Study({
+	choose,
 	snapshot,
 	side,
 	pick,
 	openMarket,
 }: {
+	choose: (id: string) => void;
 	snapshot: Snapshot;
 	side: Outcome;
 	pick: (s: Outcome) => void;
@@ -197,8 +210,10 @@ function Study({
 					inspect={inspect}
 				/>
 				<small>
-					Green closes at or above the open. Pink closes below. Gaps have no
-					trades.
+					{series.length === 1
+						? "Green closes at or above the open. Pink closes below."
+						: "Lines show closing prices. Volume is for the primary market."}{" "}
+					Gaps have no trades.
 				</small>
 			</article>
 			<aside className="studyAside">
@@ -235,8 +250,23 @@ function Study({
 					<button type="button" onClick={() => openMarket(primary.id)}>
 						Open market <ArrowUpRight size={16} />
 					</button>
+					<button
+						type="button"
+						disabled={!series.some((s) => s.bars.length)}
+						onClick={() =>
+							downloadCsv(
+								"pulsex-insights.csv",
+								seriesCsv(snapshot, series, side),
+							)
+						}
+					>
+						Export history CSV
+					</button>
 				</article>
 			</aside>
+			{series.length > 1 && (
+				<Comparison {...{ series, slot, choose, openMarket }} />
+			)}
 		</div>
 	);
 }

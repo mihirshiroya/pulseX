@@ -148,3 +148,39 @@ test("NO reverses highs and lows, VWAP weights by shares and empty markets have 
 		"2024-02-29T23:00:00.000Z",
 	);
 });
+
+import { seriesCsv, project } from "../apps/web/app/insights/model";
+test("export uses UTC slot boundaries, neutralizes text and preserves sparse NO candles", () => {
+	const snapshot: Snapshot = {
+		count: 3,
+		seconds: 60,
+		end: "2026-03-01T00:00:00Z",
+		asOf: "",
+		anchored: true,
+		series: [
+			{
+				title: '=Test,"A"',
+				id: "a",
+				bars: [
+					{
+						slot: 1,
+						open: 40,
+						high: 55,
+						low: 40,
+						close: 55,
+						volume: 2,
+						trades: 2,
+						value: 95,
+					},
+				],
+			},
+		],
+	};
+	const text = seriesCsv(snapshot, project(snapshot, "NO", 2), "NO");
+	assert.equal(text.trim().split("\r\n").length, 2);
+	assert.ok(
+		text.includes(
+			`"'=Test,""A""",NO,2026-02-28T23:58:00.000Z,2026-02-28T23:59:00.000Z,60,60,45,45,2,2,52.5000`,
+		),
+	);
+});

@@ -440,3 +440,123 @@ test("journal scoring compares only matching settled forecasts and follows filte
 	await expect(page.getByText(/No scored forecasts/)).toBeVisible();
 	await expect(page.locator(".band")).toHaveCount(0);
 });
+
+test("insights compare sparse markets, invert NO prices and export the chosen series", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	const markets = ["Cup final", "Atlas index", "Rocket test"].map(
+		(title, i) => ({
+			id: "m" + i,
+			title,
+			status: "active",
+			closes: "2030-01-01T00:00:00Z",
+			rule: "Test",
+		}),
+	);
+	await page.route(origin + "/markets", (route) =>
+		route.fulfill({ json: markets }),
+	);
+	const end = "2026-02-03T10:00:00.000Z";
+	const bars = [
+		{
+			slot: 0,
+			open: 35,
+			high: 60,
+			low: 30,
+			close: 50,
+			volume: 4,
+			trades: 4,
+			value: 175,
+		},
+		{
+			slot: 1,
+			open: 55,
+			high: 55,
+			low: 55,
+			close: 55,
+			volume: 3,
+			trades: 1,
+			value: 165,
+		},
+		{
+			slot: 59,
+			open: 80,
+			high: 80,
+			low: 80,
+			close: 80,
+			volume: 2,
+			trades: 1,
+			value: 160,
+		},
+	];
+	await page.route("**/markets/*/insights?*", (route) => {
+		const url = new URL(route.request().url());
+		const ids = [
+			url.pathname.split("/")[2],
+			...url.searchParams.getAll("compare"),
+		];
+		return route.fulfill({
+			json: {
+				end,
+				asOf: end,
+				anchored: true,
+				seconds: 60,
+				count: 60,
+				series: ids.map((id) => ({
+					...markets.find((m) => m.id === id),
+					bars: id === "m2" ? [] : id === "m1" ? bars.slice(0, 1) : bars,
+				})),
+			},
+		});
+	});
+	const click = (name: string) =>
+		page.getByRole("button", { name, exact: true }).click();
+	await page.goto(origin);
+	await click("Insights");
+	await expect(page.locator(".studyChart h2")).toHaveText("Cup final", {
+		timeout: 15000,
+	});
+	await click("Compare markets");
+	await page.getByLabel("Find a market to compare").fill("index");
+	await click("Add Atlas index");
+	await click("Compare markets");
+	await click("Add Rocket test");
+	await expect(page.locator(".compareRow")).toHaveCount(3);
+	await expect(page.locator(".priceLines").first().locator("line")).toHaveCount(
+		1,
+	);
+	await click("NO");
+	await expect(
+		page.locator(".compareRow").first().locator("dd").first(),
+	).toHaveText("20%");
+	await expect(
+		page.locator(".compareRow").nth(1).locator("dd").first(),
+	).toHaveText("—");
+	await page.getByLabel("Inspect interval").press("Home");
+	await expect(page.locator(".inspector dd")).toHaveText([
+		"65%",
+		"70%",
+		"40%",
+		"50%",
+		"4",
+		"4",
+		"56.25 cr",
+	]);
+	const file = page.waitForEvent("download");
+	await click("Export history CSV");
+	const csv = await readFile(await (await file).path(), "utf8");
+	expect(csv.trim().split("\r\n")).toHaveLength(5);
+	expect(csv).toContain(",65,70,40,50,4,4,56.2500");
+	expect(csv).not.toContain("Rocket test");
+	await page.setViewportSize({ width: 320, height: 820 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await click("Remove Rocket test");
+	await expect(page.locator(".compareRow")).toHaveCount(2);
+	await click("Make primary");
+	await expect(page.locator(".studyChart h2")).toHaveText("Atlas index");
+	await click("Remove Cup final");
+	await expect(page.locator(".comparisonGrid")).toHaveCount(0);
+});

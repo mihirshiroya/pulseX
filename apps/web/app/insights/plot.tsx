@@ -1,4 +1,5 @@
 import type { Series, Snapshot } from "../../../../packages/contracts/insights";
+import { colors } from "./compare";
 import { stamp } from "./model";
 
 export function Plot({
@@ -73,42 +74,86 @@ export function Plot({
 						height="328"
 						fill="var(--line)"
 					/>
-					{candles.map((b) => {
-						const height = Math.max(1, Math.abs(y(b.close) - y(b.open)));
-						const volume = (60 * b.volume) / peak;
-						return (
-							<g
-								key={b.slot}
-								color={
-									b.close >= b.open ? "var(--positive)" : "var(--negative)"
-								}
-							>
-								<line
-									x1={x(b.slot)}
-									x2={x(b.slot)}
-									y1={y(b.high)}
-									y2={y(b.low)}
-									vectorEffect="non-scaling-stroke"
-									stroke="currentColor"
-								/>
+					{series.length > 1 ? (
+						<>
+							{series.map((s, index) => (
+								<g className="priceLines" key={s.id} color={colors[index]}>
+									{s.bars.map((bar, i) => {
+										const prior = s.bars[i - 1];
+										return (
+											<g key={bar.slot}>
+												{prior && prior.slot === bar.slot - 1 && (
+													<line
+														x1={x(prior.slot)}
+														y1={y(prior.close)}
+														x2={x(bar.slot)}
+														y2={y(bar.close)}
+														stroke="currentColor"
+														strokeWidth="2"
+														vectorEffect="non-scaling-stroke"
+													/>
+												)}
+												<circle
+													cx={x(bar.slot)}
+													cy={y(bar.close)}
+													r={slot === bar.slot ? 5 : 2.6}
+													fill="currentColor"
+												/>
+											</g>
+										);
+									})}
+								</g>
+							))}
+							{candles.map((b) => (
 								<rect
-									x={x(b.slot) - width / 2}
-									y={Math.min(y(b.open), y(b.close))}
-									width={width}
-									height={Math.max(2, height)}
-									fill="currentColor"
-								/>
-								<rect
+									key={b.slot}
 									x={x(b.slot) - width / 2}
 									width={width}
-									y={328 - volume}
-									height={volume}
-									fill="currentColor"
+									height={(60 * b.volume) / peak}
+									y={328 - (60 * b.volume) / peak}
+									fill={colors[0]}
 									opacity=".6"
 								/>
-							</g>
-						);
-					})}
+							))}
+						</>
+					) : (
+						candles.map((b) => {
+							const height = Math.max(1, Math.abs(y(b.close) - y(b.open)));
+							const volume = (60 * b.volume) / peak;
+							return (
+								<g
+									key={b.slot}
+									color={
+										b.close >= b.open ? "var(--positive)" : "var(--negative)"
+									}
+								>
+									<line
+										x1={x(b.slot)}
+										x2={x(b.slot)}
+										y1={y(b.high)}
+										y2={y(b.low)}
+										vectorEffect="non-scaling-stroke"
+										stroke="currentColor"
+									/>
+									<rect
+										x={x(b.slot) - width / 2}
+										y={Math.min(y(b.open), y(b.close))}
+										width={width}
+										height={Math.max(2, height)}
+										fill="currentColor"
+									/>
+									<rect
+										x={x(b.slot) - width / 2}
+										width={width}
+										y={328 - volume}
+										height={volume}
+										fill="currentColor"
+										opacity=".6"
+									/>
+								</g>
+							);
+						})
+					)}
 					<line
 						x1={x(slot)}
 						x2={x(slot)}

@@ -54,3 +54,32 @@ export function project(
 			.map((b) => priceSide(b, side)),
 	}));
 }
+
+import { cell } from "../csv";
+
+export function seriesCsv(snapshot: Snapshot, series: Series[], side: Outcome) {
+	const lines = [
+		"Market ID,Question,Outcome,Start UTC (exclusive),End UTC (inclusive),Open,High,Low,Close,Volume,Trades,VWAP",
+	];
+	for (const s of series) {
+		for (const b of s.bars) {
+			lines.push(
+				[
+					cell(s.id),
+					cell(s.title),
+					side,
+					intervalEnd(snapshot, b.slot - 1).toISOString(),
+					intervalEnd(snapshot, b.slot).toISOString(),
+					b.open,
+					b.high,
+					b.low,
+					b.close,
+					b.volume,
+					b.trades,
+					(b.value / b.volume).toFixed(4),
+				].join(","),
+			);
+		}
+	}
+	return lines.join("\r\n") + "\r\n";
+}

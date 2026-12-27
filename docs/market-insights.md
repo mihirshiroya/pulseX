@@ -17,10 +17,10 @@ The existing ticket estimates a fill now. The journal scores a personal predicti
 
 ## 55 · Compare and export
 
-- [ ] Search published markets and compare up to three on a shared timeline.
-- [ ] Show aligned closing prices on one scale with explicit gaps.
-- [ ] Compare statistics, switch the primary market, remove comparisons or reopen a market.
-- [ ] Download the selected series and time range as spreadsheet-safe UTC CSV.
+- [x] Search published markets and compare up to three on a shared timeline.
+- [x] Show aligned closing prices on one scale with explicit gaps.
+- [x] Compare statistics, switch the primary market, remove comparisons or reopen a market.
+- [x] Download the selected series and time range as spreadsheet-safe UTC CSV.
 
 ## 56 · Replay
 
