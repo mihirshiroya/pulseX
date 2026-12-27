@@ -30,11 +30,13 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
+import { Insights } from "./insights";
 import { Journal } from "./journal";
 import { Forecast } from "./forecast";
 import { PriceChart } from "./chart";
 const icons: Record<string, LucideIcon> = {
 	Markets: ChartCandlestick,
+	Insights: ChartNoAxesCombined,
 	Portfolio: BriefcaseBusiness,
 	Journal: NotebookPen,
 	History,
@@ -159,7 +161,7 @@ export default function Home() {
 	function navigate(next: string) {
 		setReview("");
 
-		show(!user && next !== "Markets" ? "Account" : next);
+		show(!user && next !== "Markets" && next !== "Insights" ? "Account" : next);
 		tell("");
 		window.scrollTo(0, 0);
 	}
@@ -298,7 +300,7 @@ export default function Home() {
 		};
 	}, [id, token]);
 	useEffect(() => {
-		if (!minute || !id) return;
+		if (!minute || !id || page !== "Markets") return;
 		let active = true;
 		chart([]);
 		const update = () =>
@@ -313,7 +315,7 @@ export default function Home() {
 			active = false;
 			clearInterval(timer);
 		};
-	}, [minute, id]);
+	}, [minute, id, page]);
 	const points = minute
 		? candles
 				.slice()
@@ -362,6 +364,7 @@ export default function Home() {
 					<nav aria-label="Main">
 						{[
 							"Markets",
+							"Insights",
 							"Portfolio",
 							"Journal",
 							"History",
@@ -406,7 +409,12 @@ export default function Home() {
 						<h1>{page}</h1>
 						<small className={online ? "live" : "offline"}>
 							<i />
-							{online ? "Live" : "Connecting"} · Simulated activity
+							{page === "Insights"
+								? "Historical"
+								: online
+									? "Live"
+									: "Connecting"}{" "}
+							· Simulated activity
 						</small>
 					</div>
 					{page === "Markets" && (
@@ -971,6 +979,8 @@ export default function Home() {
 							</div>
 						)}
 					</>
+				) : page === "Insights" ? (
+					<Insights initial={id} markets={markets} openMarket={openMarket} />
 				) : !user ? (
 					<Account
 						busy={busy}

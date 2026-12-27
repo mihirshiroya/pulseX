@@ -1,3 +1,4 @@
+import { insights } from "./insights";
 import { forecasts } from "./forecasts";
 import { observeLag } from "../../packages/contracts/lag";
 import { instrument } from "../../packages/contracts/metrics";
@@ -249,6 +250,7 @@ export async function create(verify = verifyGoogle) {
 	);
 	routes(api, auth);
 	analytics(api, auth);
+	insights(api);
 	forecasts(api, auth);
 	risk(api);
 	api.get("/markets/:id/snapshot", async (req, res) => {

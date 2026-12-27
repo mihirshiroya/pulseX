@@ -10,10 +10,10 @@ The existing ticket estimates a fill now. The journal scores a personal predicti
 
 ## 54 · Inspect a market
 
-- [ ] Add a read-only Insights page with 1-hour, 24-hour and 7-day windows.
-- [ ] Switch the window end between now and the primary market's latest trade.
-- [ ] Inspect candlesticks and aligned volume bars by pointer, touch or keyboard.
-- [ ] Switch YES/NO with correct inverted highs and lows, price change, trade count, share volume and volume-weighted average price (VWAP).
+- [x] Add a read-only Insights page with 1-hour, 24-hour and 7-day windows.
+- [x] Switch the window end between now and the primary market's latest trade.
+- [x] Inspect candlesticks and aligned volume bars by pointer, touch or keyboard.
+- [x] Switch YES/NO with correct inverted highs and lows, price change, trade count, share volume and volume-weighted average price (VWAP).
 
 ## 55 · Compare and export
 

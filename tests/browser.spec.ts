@@ -6,7 +6,7 @@ const origin = "http://localhost:" + (process.env.WEB_PORT || "3000");
 test("two traders mint one pair and a disconnected observer catches up", async ({
 	browser,
 }) => {
-	test.setTimeout(90000);
+	test.setTimeout(120000);
 	const title = "Launch " + crypto.randomUUID();
 	const id = (
 		await pool.query(
@@ -102,6 +102,34 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		expect(
 			await trader.evaluate(() => document.documentElement.scrollWidth),
 		).toBe(390);
+		await trader.getByRole("button", { name: "Insights", exact: true }).click();
+		await trader.getByLabel("Primary market").selectOption(id);
+		await expect(trader.locator(".studyChart h2")).toHaveText(title, {
+			timeout: 15000,
+		});
+		await expect(trader.locator(".inspector dd")).toHaveText([
+			"50%",
+			"50%",
+			"50%",
+			"50%",
+			"1",
+			"1",
+			"50.00 cr",
+		]);
+		await trader.getByLabel("Inspect interval").press("ArrowLeft");
+		await expect(trader.getByText("No trades in this interval.")).toBeVisible();
+		await trader.getByLabel("Inspect interval").press("End");
+		await trader.getByRole("button", { name: "NO", exact: true }).click();
+		await expect(trader.getByText("NO close")).toBeVisible();
+		await trader.getByRole("button", { name: "7d" }).click();
+		await expect(trader.getByText(/60 min intervals/)).toBeVisible();
+		expect(
+			await trader.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(390);
+		await trader
+			.getByRole("button", { name: "Open market", exact: true })
+			.click();
+		await expect(trader.getByRole("heading", { name: title })).toBeVisible();
 		await trader.close();
 	} finally {
 		await pool.query("update markets set status='paused' where id=$1", [id]);

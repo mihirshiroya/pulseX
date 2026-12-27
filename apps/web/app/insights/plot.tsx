@@ -1,0 +1,149 @@
+import type { Series, Snapshot } from "../../../../packages/contracts/insights";
+import { stamp } from "./model";
+
+export function Plot({
+	snapshot,
+	series,
+	slot,
+	inspect,
+}: {
+	snapshot: Snapshot;
+	series: Series[];
+	slot: number;
+	inspect: (n: number) => void;
+}) {
+	const { count, seconds } = snapshot;
+	const candles = series[0].bars;
+	const all = series.flatMap((s) => s.bars);
+	if (!all.length) return <div className="empty">No trades in this window</div>;
+	const min = Math.min(...all.map((b) => b.low)),
+		max = Math.max(...all.map((b) => b.high));
+	const step = Math.min(25, Math.max(2, Math.ceil((max - min + 4) / 4)));
+	const floor = Math.max(
+		0,
+		Math.min(100 - 4 * step, Math.round((max + min) / 2) - 2 * step),
+	);
+	const x = (n: number) => ((n + 0.5) * 1000) / count;
+	const y = (p: number) => 4 + (1 - (p - floor) / (step * 4)) * 232;
+	const width = 710 / count;
+	const peak = Math.max(1, ...candles.map((b) => b.volume));
+	const selected = candles.find((b) => b.slot === slot);
+	function pick(e: React.PointerEvent<HTMLDivElement>) {
+		const rect = e.currentTarget.getBoundingClientRect();
+		inspect(
+			Math.max(
+				0,
+				Math.min(
+					count - 1,
+					Math.floor(((e.clientX - rect.left) / rect.width) * count),
+				),
+			),
+		);
+	}
+	return (
+		<div className="studyPlot">
+			<div className="studyGraph" onPointerDown={pick} onPointerMove={pick}>
+				{[0, 1, 2, 3, 4].map((i) => (
+					<span
+						key={i}
+						className="studyTick"
+						style={{ top: (y(floor + i * step) / 328) * 100 + "%" }}
+					>
+						{floor + i * step}%
+					</span>
+				))}
+				<svg
+					viewBox="0 0 1000 328"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+				>
+					{[0, 1, 2, 3, 4].map((i) => (
+						<line
+							key={i}
+							x1="0"
+							x2="1000"
+							y1={y(floor + i * step)}
+							y2={y(floor + i * step)}
+							stroke="var(--line)"
+						/>
+					))}
+					<rect
+						x={x(slot) - 500 / count}
+						width={1000 / count}
+						height="328"
+						fill="var(--line)"
+					/>
+					{candles.map((b) => {
+						const height = Math.max(1, Math.abs(y(b.close) - y(b.open)));
+						const volume = (60 * b.volume) / peak;
+						return (
+							<g
+								key={b.slot}
+								color={
+									b.close >= b.open ? "var(--positive)" : "var(--negative)"
+								}
+							>
+								<line
+									x1={x(b.slot)}
+									x2={x(b.slot)}
+									y1={y(b.high)}
+									y2={y(b.low)}
+									vectorEffect="non-scaling-stroke"
+									stroke="currentColor"
+								/>
+								<rect
+									x={x(b.slot) - width / 2}
+									y={Math.min(y(b.open), y(b.close))}
+									width={width}
+									height={Math.max(2, height)}
+									fill="currentColor"
+								/>
+								<rect
+									x={x(b.slot) - width / 2}
+									width={width}
+									y={328 - volume}
+									height={volume}
+									fill="currentColor"
+									opacity=".6"
+								/>
+							</g>
+						);
+					})}
+					<line
+						x1={x(slot)}
+						x2={x(slot)}
+						y1="0"
+						y2="328"
+						stroke="var(--dim)"
+						strokeDasharray="5 4"
+					/>
+				</svg>
+				<span className="studyVolume">Volume</span>
+				<input
+					type="range"
+					value={slot}
+					min={0}
+					max={count - 1}
+					aria-label="Inspect interval"
+					aria-valuetext={
+						stamp(snapshot, slot) +
+						" UTC · " +
+						(selected
+							? selected.close + "% close, " + selected.volume + " shares"
+							: "No trades")
+					}
+					onChange={(e) => inspect(+e.target.value)}
+				/>
+			</div>
+			<div className="between studyTimes">
+				{[0, 0.25, 0.5, 0.75, 1].map((f) => (
+					<span key={f}>
+						{seconds >= 3600
+							? stamp(snapshot, Math.round(f * count) - 1).slice(5, 10)
+							: stamp(snapshot, Math.round(f * count) - 1).slice(11, 16)}
+					</span>
+				))}
+			</div>
+		</div>
+	);
+}
