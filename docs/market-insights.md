@@ -45,6 +45,10 @@ Each rolling interval excludes its start and includes its end. A gap means no ex
 
 **Start replay** freezes the market selection and time window. At 1×, playback reveals one interval per second, including empty intervals. Drag the slider or use its arrow keys to seek and pause. Charts, the comparison table and CSV include only the revealed intervals. The browser already holds the complete snapshot, so this is a viewing tool and cannot enforce a blind forecasting challenge. Export writes one row per populated interval per market. **Exit replay** requests an updated snapshot.
 
+## 57 · Timestamp verification
+
+The history response and CSV use UTC timestamps with six fractional digits. The chart labels show whole seconds. The database test uses a trade exactly at the cutoff and another one microsecond later. Only the first belongs to the window.
+
 ## Checks
 
-Verify bounded database queries, draft exclusion, missing intervals, YES/NO conversion, weighted statistics, comparisons, CSV and replay cutoffs. Exercise the workflows in Chromium on phone and desktop layouts and run the existing regression suite.
+Run `pnpm test` with PostgreSQL available. The integration tests cover draft exclusion, timestamp ties, sparse intervals, YES/NO conversion, weighted statistics, unsafe spreadsheet text and replay cutoffs. With the private simulator running, use `pnpm exec playwright test tests/browser.spec.ts` to exercise the trading, comparison and replay workflows. The trading test compares the downloaded interval end with the execution timestamp in PostgreSQL.

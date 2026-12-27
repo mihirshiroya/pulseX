@@ -8,6 +8,8 @@ All 12 items in the [research and checklist](docs/market-insights.md) are comple
 
 All 34 Node tests and 8 Chromium tests passed locally. Two traders and a reconnecting observer exercised a real simulated fill. Controlled histories covered sparse comparisons, inverted prices, replay controls, CSV cutoffs and refresh on exit. The three views fit widths of 320, 390, 768, 902, 1024 and 1360 pixels in Chromium. The throughput results below predate this release and do not measure the history API.
 
+The timestamp follow-up passed 34 Node tests and the three affected browser scenarios. The download matched PostgreSQL to the microsecond. A local history read across all three demo markets covered 1,054 simulated trades in a seven-day window ending at the primary market's latest trade. After five warmups, 40 sequential Node requests to the development API on loopback measured **12.30 ms p50, 26.46 ms p95 and 48.50 ms maximum** through JSON parsing. Percentiles use nearest rank. No concurrent order generator or socket load was running during this sample.
+
 ## Forecast journal
 
 The [research and checklist](docs/forecast-journal.md) cover the private forecast editor, revision history, filtered journal, CSV, scoring and calibration. Migration 013 is additive. The new reads run on demand from the editor and journal. The feature does not submit orders or change account balances. All 30 Node tests and 6 Chromium tests passed locally. The load results below belong to the previously measured revision. This feature release did not rerun the soak.

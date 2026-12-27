@@ -24,7 +24,9 @@ with selected as materialized (
 ), bounds as materialized (
  select coalesce(latest,statement_timestamp()) as ending,latest is not null as anchored from cutoff
 )
-select s.id,s.title,b.ending,b.anchored,statement_timestamp() as sampled,
+select s.id,s.title,b.anchored,
+ to_char(b.ending at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ending,
+ to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sampled,
  coalesce((select json_agg(c order by slot) from (
  select $3::int - 1 - floor(extract(epoch from (b.ending-t.at))/$2::int)::int as slot,
  (array_agg(price order by t.at,seq))[1] as open,
@@ -63,8 +65,8 @@ export function insights(api: Express) {
 				return;
 			}
 			const snapshot: Snapshot = {
-				end: rows[0].ending.toISOString(),
-				asOf: rows[0].sampled.toISOString(),
+				end: rows[0].ending,
+				asOf: rows[0].sampled,
 				anchored: rows[0].anchored,
 				seconds,
 				count,

@@ -116,6 +116,19 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 			"1",
 			"50.00 cr",
 		]);
+		const bounds = await pool.query(
+			`
+          select to_char(max(at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cutoff
+          from trades where market=$1`,
+			[id],
+		);
+		const historyFile = trader.waitForEvent("download");
+		await trader.getByRole("button", { name: "Export history CSV" }).click();
+		const historyCsv = await readFile(await (await historyFile).path(), "utf8");
+		expect(historyCsv.trim().split("\r\n")).toHaveLength(2);
+		expect(historyCsv).toContain(
+			"," + bounds.rows[0].cutoff + ",50,50,50,50,1,1,50.0000",
+		);
 		await trader.getByLabel("Inspect interval").press("ArrowLeft");
 		await expect(trader.getByText("No trades in this interval.")).toBeVisible();
 		await trader.getByLabel("Inspect interval").press("End");

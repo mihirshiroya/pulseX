@@ -14,7 +14,7 @@ test("bounded market history aligns sparse intervals, handles ties and excludes 
 		"insert into markets(id,title,rule,closes,status) select id,id,'Test',now()+interval '1 day',case when id=$2 then 'draft' else 'active' end from unnest($1::text[]) id",
 		[[a, b, c, d], d],
 	);
-	const end = "2024-02-29T01:00:00.000Z";
+	const end = "2024-02-29T01:00:00.123456Z";
 	async function add(
 		id: string,
 		seq: number,
@@ -33,13 +33,18 @@ test("bounded market history aligns sparse intervals, handles ties and excludes 
 	await add(a, 4, 75, 1, 0);
 	await add(a, 5, 50, 3, 0);
 	await add(b, 1, 30, 1, 120);
-	await add(b, 2, 80, 1, -1);
+	await add(b, 2, 80, 1, -0.000001);
 	const get = (id: string, query = "") =>
 		fetch(url + "/markets/" + id + "/insights?" + query);
 	const res = await get(a, "compare=" + b + "&compare=" + c);
 	assert.equal(res.status, 200);
 	const snapshot: Snapshot = await res.json();
 	assert.equal(snapshot.end, end);
+	assert.ok(
+		seriesCsv(snapshot, snapshot.series, "YES").includes(
+			"2024-02-29T00:59:00.123456Z,2024-02-29T01:00:00.123456Z,40,75,40,50",
+		),
+	);
 	assert.equal(snapshot.count, 60);
 	assert.deepEqual(
 		snapshot.series.map((s) => s.id),

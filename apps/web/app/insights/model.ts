@@ -32,9 +32,17 @@ export function summarize(bars: Candle[]) {
 }
 export function intervalEnd(snapshot: Snapshot, slot: number) {
 	return new Date(
-		Date.parse(snapshot.end) -
+		Date.parse(snapshot.end.replace(/(\.\d{3})\d+Z$/, "$1Z")) -
 			(snapshot.count - 1 - slot) * snapshot.seconds * 1000,
 	);
+}
+// Slot lengths are whole seconds. Preserve the original fractional part
+// when exporting PostgreSQL bounds, even though Date only tracks milliseconds.
+function exportBound(snapshot: Snapshot, slot: number) {
+	const iso = intervalEnd(snapshot, slot).toISOString();
+	return snapshot.end.length > iso.length
+		? iso.slice(0, 19) + snapshot.end.slice(19)
+		: iso;
 }
 export function stamp(snapshot: Snapshot, slot: number) {
 	return intervalEnd(snapshot, slot)
@@ -68,8 +76,8 @@ export function seriesCsv(snapshot: Snapshot, series: Series[], side: Outcome) {
 					cell(s.id),
 					cell(s.title),
 					side,
-					intervalEnd(snapshot, b.slot - 1).toISOString(),
-					intervalEnd(snapshot, b.slot).toISOString(),
+					exportBound(snapshot, b.slot - 1),
+					exportBound(snapshot, b.slot),
 					b.open,
 					b.high,
 					b.low,
