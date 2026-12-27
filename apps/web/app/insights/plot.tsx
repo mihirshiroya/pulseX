@@ -3,6 +3,7 @@ import { colors } from "./compare";
 import { stamp } from "./model";
 
 export function Plot({
+	frozen,
 	snapshot,
 	series,
 	slot,
@@ -11,12 +12,18 @@ export function Plot({
 	snapshot: Snapshot;
 	series: Series[];
 	slot: number;
+	frozen: boolean;
 	inspect: (n: number) => void;
 }) {
 	const { count, seconds } = snapshot;
 	const candles = series[0].bars;
 	const all = series.flatMap((s) => s.bars);
-	if (!all.length) return <div className="empty">No trades in this window</div>;
+	if (!all.length)
+		return (
+			<div className="empty">
+				{frozen ? "No trades revealed yet" : "No trades in this window"}
+			</div>
+		);
 	const min = Math.min(...all.map((b) => b.low)),
 		max = Math.max(...all.map((b) => b.high));
 	const step = Math.min(25, Math.max(2, Math.ceil((max - min + 4) / 4)));
@@ -30,6 +37,7 @@ export function Plot({
 	const peak = Math.max(1, ...candles.map((b) => b.volume));
 	const selected = candles.find((b) => b.slot === slot);
 	function pick(e: React.PointerEvent<HTMLDivElement>) {
+		if (frozen) return;
 		const rect = e.currentTarget.getBoundingClientRect();
 		inspect(
 			Math.max(
@@ -166,6 +174,7 @@ export function Plot({
 				<span className="studyVolume">Volume</span>
 				<input
 					type="range"
+					disabled={frozen}
 					value={slot}
 					min={0}
 					max={count - 1}

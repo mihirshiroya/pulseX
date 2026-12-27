@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, ArrowUpRight, ScanLine } from "lucide-react";
+import { RefreshCw, ArrowUpRight, ScanLine, Play } from "lucide-react";
 import {
 	windows,
 	type WindowKey,
 	type Snapshot,
 	type Series,
 } from "../../../../packages/contracts/insights";
-import { type Market } from "../admin";
-import { project, stamp, summarize, type Outcome } from "./model";
+import type { Market } from "../admin";
+import { project, stamp, summarize, seriesCsv, type Outcome } from "./model";
 import { downloadCsv } from "../csv";
-import { seriesCsv } from "./model";
 import { ComparePicker, Comparison } from "./compare";
+import { Replay } from "./replay";
 import { Plot } from "./plot";
 
 type Props = {
@@ -19,7 +19,10 @@ type Props = {
 	openMarket: (id: string) => void;
 };
 export function Insights({ markets, initial, openMarket }: Props) {
-	const options = markets.filter((m) => m.status !== "draft");
+	// Market discovery polls independently. Keep the replay selection tied to
+	// its original snapshot, even if discovery changes while it is playing.
+	const [locked, lock] = useState<Market[] | null>(null);
+	const options = locked ?? markets.filter((m) => m.status !== "draft");
 	const [selection, select] = useState([initial]);
 	const [primary, ...rest] = selection;
 	const id = options.find((m) => m.id === primary)?.id ?? options[0]?.id;
@@ -33,6 +36,7 @@ export function Insights({ markets, initial, openMarket }: Props) {
 	const [range, period] = useState<WindowKey>("1h");
 	const [anchor, align] = useState("latest");
 	const [side, pick] = useState<Outcome>("YES");
+
 	const [version, refresh] = useState(0);
 	const [result, setResult] = useState<{ key: string; data?: Snapshot }>();
 	const params = new URLSearchParams({ range, anchor });
@@ -58,50 +62,58 @@ export function Insights({ markets, initial, openMarket }: Props) {
 	const data = result?.key === key ? result.data : undefined;
 	return (
 		<div className="insights">
-			<div className="studyControls">
-				<select
-					aria-label="Primary market"
-					value={id}
-					onChange={(e) => choose(e.target.value)}
-				>
-					{options.map((m) => (
-						<option key={m.id} value={m.id}>
-							{m.title}
-						</option>
-					))}
-				</select>
-				<div className="seg">
-					{(Object.keys(windows) as WindowKey[]).map((w) => (
-						<button
-							type="button"
-							key={w}
-							aria-pressed={range === w}
-							onClick={() => period(w)}
-						>
-							{w}
-						</button>
-					))}
+			<fieldset disabled={!!locked} className="studyScope">
+				<div className="studyControls">
+					<select
+						aria-label="Primary market"
+						value={id}
+						onChange={(e) => choose(e.target.value)}
+					>
+						{options.map((m) => (
+							<option key={m.id} value={m.id}>
+								{m.title}
+							</option>
+						))}
+					</select>
+					<div className="seg">
+						{(Object.keys(windows) as WindowKey[]).map((w) => (
+							<button
+								type="button"
+								key={w}
+								aria-pressed={range === w}
+								onClick={() => period(w)}
+							>
+								{w}
+							</button>
+						))}
+					</div>
+					<select
+						aria-label="Window end"
+						value={anchor}
+						onChange={(e) => align(e.target.value)}
+					>
+						<option value="latest">At latest trade</option>
+						<option value="now">Ending now</option>
+					</select>
+					<button
+						type="button"
+						aria-label="Refresh insights"
+						onClick={() => refresh(version + 1)}
+					>
+						<RefreshCw size={16} />
+					</button>
 				</div>
-				<select
-					aria-label="Window end"
-					value={anchor}
-					onChange={(e) => align(e.target.value)}
-				>
-					<option value="latest">At latest trade</option>
-					<option value="now">Ending now</option>
-				</select>
-				<button
-					type="button"
-					aria-label="Refresh insights"
-					onClick={() => refresh(version + 1)}
-				>
-					<RefreshCw size={16} />
-				</button>
-			</div>
-			<ComparePicker select={select} markets={options} ids={ids} />
+				<ComparePicker select={select} markets={options} ids={ids} />
+			</fieldset>
 			{data ? (
 				<Study
 					key={key}
+					replaying={!!locked}
+					start={() => lock(options.filter((m) => ids.includes(m.id)))}
+					exit={() => {
+						lock(null);
+						refresh((v) => v + 1);
+					}}
 					choose={choose}
 					snapshot={data}
 					side={side}
@@ -156,33 +168,59 @@ function Metrics({ series }: { series: Series }) {
 	);
 }
 function Study({
+	replaying,
+	start,
+	exit,
 	choose,
 	snapshot,
 	side,
 	pick,
 	openMarket,
 }: {
+	replaying: boolean;
+	start: () => void;
+	exit: () => void;
 	choose: (id: string) => void;
 	snapshot: Snapshot;
 	side: Outcome;
 	pick: (s: Outcome) => void;
 	openMarket: Props["openMarket"];
 }) {
-	const [slot, inspect] = useState(
+	const [selected, inspect] = useState(
 		snapshot.series[0].bars.at(-1)?.slot ?? snapshot.count - 1,
 	);
-	const series = project(snapshot, side, snapshot.count - 1);
+	const [position, seek] = useState(0);
+	const slot = replaying ? position : selected;
+	const through = replaying ? position : snapshot.count - 1;
+	const series = project(snapshot, side, through);
 	const primary = series[0];
 	const close = primary.bars.at(-1)?.close;
 	const bar = primary.bars.find((b) => b.slot === slot);
 	return (
 		<div className="studyLayout">
+			{replaying && <Replay {...{ snapshot, position, seek, exit }} />}
 			<article className="studyChart">
-				<h2>{primary.title}</h2>
+				<div className="between">
+					<h2>{primary.title}</h2>
+					{!replaying && (
+						<button
+							type="button"
+							className="beginReplay"
+							disabled={!series.some((s) => s.bars.length)}
+							onClick={start}
+						>
+							<Play size={15} /> Start replay
+						</button>
+					)}
+				</div>
 				<p>
 					{snapshot.seconds / 60} min intervals ·{" "}
-					{snapshot.anchored ? "Latest trade" : "Snapshot"}{" "}
-					{stamp(snapshot, snapshot.count - 1)} UTC
+					{replaying
+						? "Revealed through"
+						: snapshot.anchored
+							? "Latest trade"
+							: "Snapshot"}{" "}
+					{stamp(snapshot, through)} UTC
 				</p>
 				<div className="between">
 					<div className="quote">
@@ -208,12 +246,15 @@ function Study({
 					series={series}
 					slot={slot}
 					inspect={inspect}
+					frozen={replaying}
 				/>
 				<small>
 					{series.length === 1
 						? "Green closes at or above the open. Pink closes below."
 						: "Lines show closing prices. Volume is for the primary market."}{" "}
-					Gaps have no trades.
+					{replaying
+						? "The shaded interval marks the replay position."
+						: "Gaps have no trades."}
 				</small>
 			</article>
 			<aside className="studyAside">
@@ -244,28 +285,32 @@ function Study({
 						<p>No trades in this interval.</p>
 					)}
 					<small>
-						Move across the chart or use the arrow keys. VWAP weights each price
-						by shares traded.
+						{replaying
+							? "Use the replay slider to inspect a different interval. "
+							: "Move across the chart or use the arrow keys. "}
+						VWAP weights each price by shares traded.
 					</small>
-					<button type="button" onClick={() => openMarket(primary.id)}>
-						Open market <ArrowUpRight size={16} />
-					</button>
+					{!replaying && (
+						<button type="button" onClick={() => openMarket(primary.id)}>
+							Open market <ArrowUpRight size={16} />
+						</button>
+					)}
 					<button
 						type="button"
 						disabled={!series.some((s) => s.bars.length)}
 						onClick={() =>
 							downloadCsv(
-								"pulsex-insights.csv",
+								replaying ? "pulsex-replay.csv" : "pulsex-insights.csv",
 								seriesCsv(snapshot, series, side),
 							)
 						}
 					>
-						Export history CSV
+						{replaying ? "Export revealed CSV" : "Export history CSV"}
 					</button>
 				</article>
 			</aside>
 			{series.length > 1 && (
-				<Comparison {...{ series, slot, choose, openMarket }} />
+				<Comparison {...{ series, slot, choose, openMarket, replaying }} />
 			)}
 		</div>
 	);

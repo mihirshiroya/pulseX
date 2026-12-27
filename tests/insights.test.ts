@@ -184,3 +184,43 @@ test("export uses UTC slot boundaries, neutralizes text and preserves sparse NO 
 		),
 	);
 });
+
+test("replay hides future prices, volumes and whole markets until their first interval", () => {
+	const candle = (slot: number, price: number) => ({
+		slot,
+		open: price,
+		close: price,
+		low: price,
+		high: price,
+		volume: 1,
+		trades: 1,
+		value: price,
+	});
+	const snapshot: Snapshot = {
+		end: "2026-03-01T00:00:00Z",
+		asOf: "",
+		anchored: true,
+		count: 60,
+		seconds: 60,
+		series: [
+			{ id: "a", title: "Early", bars: [candle(1, 35), candle(59, 90)] },
+			{ id: "b", title: "Late", bars: [candle(57, 75)] },
+		],
+	};
+	const empty = project(snapshot, "YES", 0);
+	assert.ok(empty.every((s) => !s.bars.length));
+	const visible = project(snapshot, "NO", 56);
+	assert.deepEqual(summarize(visible[0].bars), {
+		high: 65,
+		low: 65,
+		close: 65,
+		change: 0,
+		trades: 1,
+		volume: 1,
+		vwap: 65,
+	});
+	assert.equal(summarize(visible[1].bars), null);
+	assert.ok(!seriesCsv(snapshot, visible, "NO").includes("Late"));
+	assert.equal(project(snapshot, "YES", 57)[1].bars[0].close, 75);
+	assert.equal(summarize(snapshot.series[0].bars)?.high, 90);
+});

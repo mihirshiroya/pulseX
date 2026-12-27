@@ -4,8 +4,8 @@ The existing ticket estimates a fill now. The journal scores a personal predicti
 
 ## Research
 
-- [Coinbase Advanced Python SDK](https://github.com/coinbase/coinbase-advanced-py/blob/338a4e34f497ff51bd6c61ae440061235dbf8fa9/coinbase/rest/market_data.py) requests candles with start, end, granularity and limit. PulseX will offer three bounded windows with a common server clock and an option to end at the primary market's latest trade.
-- TradingView documents [separate price and volume panes](https://github.com/tradingview/lightweight-charts/blob/f095ffc364579ae2b218aa84649c341411bc7bac/website/docs/panes.md) and [multiple lines on one scale](https://github.com/tradingview/lightweight-charts/blob/f095ffc364579ae2b218aa84649c341411bc7bac/website/examples/series-types/compare-multiple-series.mdx). PulseX will keep its SVG approach, align intervals in UTC and label gaps without inventing trades.
+- [Coinbase Advanced Python SDK](https://github.com/coinbase/coinbase-advanced-py/blob/338a4e34f497ff51bd6c61ae440061235dbf8fa9/coinbase/rest/market_data.py) requests candles with start, end, granularity and limit. PulseX offers three bounded windows with a common server clock and an option to end at the primary market's latest trade.
+- TradingView documents [separate price and volume panes](https://github.com/tradingview/lightweight-charts/blob/f095ffc364579ae2b218aa84649c341411bc7bac/website/docs/panes.md) and [multiple lines on one scale](https://github.com/tradingview/lightweight-charts/blob/f095ffc364579ae2b218aa84649c341411bc7bac/website/examples/series-types/compare-multiple-series.mdx). PulseX draws the charts in SVG, aligns intervals in UTC and labels gaps without inventing trades.
 - [Backtrader's replay implementation](https://github.com/mementum/backtrader/blob/b853d7c90b6721476eb5a5ea3135224e33db1f14/backtrader/resamplerfilter.py) separates incremental playback from resampling. Our replay advances one stored interval at a time. It cannot reconstruct a historical order queue or simulate actual fills.
 
 ## 54 · Inspect a market
@@ -24,10 +24,26 @@ The existing ticket estimates a fill now. The journal scores a personal predicti
 
 ## 56 · Replay
 
-- [ ] Freeze the loaded snapshot and step through historical intervals.
-- [ ] Add play, pause, speed and restart controls with an end stop.
-- [ ] Scrub the timeline and show only revealed trades in charts, summaries and export.
-- [ ] Exit replay to reload current data. Keep replay free of trading controls.
+- [x] Freeze the loaded snapshot and step through historical intervals.
+- [x] Add play, pause, speed and restart controls with an end stop.
+- [x] Scrub the timeline and show only revealed trades in charts, summaries and export.
+- [x] Exit replay to reload current data. Keep replay free of trading controls.
+
+## Reading a snapshot
+
+Run `pnpm migrate` to apply migration 014, which indexes trades by market and execution time. Choose **Insights** from the main navigation. It works without signing in. The market selected on the trading screen is the starting point.
+
+| Window | Interval | Intervals |
+|---|---|---:|
+| 1 hour | 1 minute | 60 |
+| 24 hours | 15 minutes | 96 |
+| 7 days | 1 hour | 168 |
+
+`GET /markets/:id/insights?range=1h&anchor=latest&compare=a&compare=b` reads up to three distinct published markets in one query. The default cutoff is the latest primary execution at query time. If the primary has no trades, the cutoff falls back to the server clock. Set `anchor=now` to include recent inactivity. Changing the primary can move the cutoff for every series. Refresh requests a new snapshot. The history endpoint has a 60-request per minute limit per IP.
+
+Each rolling interval excludes its start and includes its end. A gap means no executions. The interval inspector displays a dash or an empty message for a gap. Last close uses the most recent trade in the visible history. Change is the difference from the first open to that close in percentage points. VWAP divides the sum of price times shares by total shares. NO prices equal 100 minus the YES price, which also swaps highs and lows. The volume bars always describe the primary market.
+
+**Start replay** freezes the market selection and time window. At 1×, playback reveals one interval per second, including empty intervals. Drag the slider or use its arrow keys to seek and pause. Charts, the comparison table and CSV include only the revealed intervals. The browser already holds the complete snapshot, so this is a viewing tool and cannot enforce a blind forecasting challenge. Export writes one row per populated interval per market. **Exit replay** requests an updated snapshot.
 
 ## Checks
 

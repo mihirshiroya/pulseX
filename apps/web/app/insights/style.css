@@ -145,11 +145,11 @@
 		font-size: 13px;
 		padding: 10px 5px;
 	}
-	.studyControls .seg button {
-		padding: 6px 9px;
-	}
 	.studyControls > button {
 		padding: 10px;
+	}
+	.studyControls .seg button {
+		padding: 6px 9px;
 	}
 	.studyTimes span:nth-child(even) {
 		display: none;
@@ -235,9 +235,6 @@
 	justify-content: start;
 	overflow-wrap: anywhere;
 }
-.marketChoices button:hover {
-	background: var(--raised);
-}
 .marketChoices small {
 	margin-left: auto;
 }
@@ -266,17 +263,20 @@
 	overflow-wrap: anywhere;
 	text-align: left;
 }
-.seriesTitle button:hover,
-.seriesTitle svg,
-.compareRow > small {
-	color: var(--accent);
-}
 .compareRow > small {
 	text-align: center;
 }
 .compareRow > button {
 	padding: 9px 10px;
 	font-size: 13px;
+}
+.marketChoices button:hover {
+	background: var(--raised);
+}
+.seriesTitle button:hover,
+.seriesTitle svg,
+.compareRow > small {
+	color: var(--accent);
 }
 @media (max-width: 1050px) {
 	.compareRow {
@@ -298,5 +298,90 @@
 	}
 	.marketChoices button {
 		padding: 10px 0;
+	}
+}
+.studyScope {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.replayControls select {
+	width: auto;
+}
+.studyScope:disabled select {
+	opacity: 0.65;
+}
+.studyScope:disabled :is(.marketChoices, .compareToggle, .compareTag button) {
+	display: none;
+}
+.studyChart > .between h2 {
+	flex: 1 1 260px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.beginReplay,
+.replay .between button {
+	color: var(--accent);
+	padding: 8px 12px;
+	font-size: 13px;
+}
+.replay {
+	grid-column: 1 / -1;
+	padding: 16px 22px;
+	background:
+		linear-gradient(102deg, #331b2d66, transparent 62%), var(--surface);
+	border: 1px solid var(--line-hi);
+	border-radius: var(--radius);
+}
+.replay .between {
+	flex-wrap: wrap;
+}
+.replay b {
+	font: 600 18px var(--display);
+}
+.replay input[type="range"] {
+	display: block;
+	margin: 12px 0 16px;
+	width: 100%;
+	padding: 0;
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+.replayControls {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.replayControls .primary {
+	min-width: 105px;
+}
+.studyGraph input:disabled {
+	cursor: default;
+}
+.seriesTitle button:disabled {
+	opacity: 1;
+	cursor: default;
+	color: var(--ink);
+}
+@media (max-width: 540px) {
+	.replay {
+		padding: 14px;
+	}
+	.replayControls {
+		gap: 5px;
+	}
+	.replayControls button,
+	.replayControls select {
+		padding: 9px 7px;
+		font-size: 13px;
+		gap: 4px;
+	}
+	.replayControls .primary {
+		min-width: 77px;
+	}
+	.replay b {
+		font-size: 16px;
 	}
 }

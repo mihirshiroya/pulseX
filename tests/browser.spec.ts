@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { pool } from "../packages/db";
 test.use({ launchOptions: { executablePath: process.env.CHROMIUM } });
 const origin = "http://localhost:" + (process.env.WEB_PORT || "3000");
@@ -441,10 +441,7 @@ test("journal scoring compares only matching settled forecasts and follows filte
 	await expect(page.locator(".band")).toHaveCount(0);
 });
 
-test("insights compare sparse markets, invert NO prices and export the chosen series", async ({
-	page,
-}) => {
-	test.setTimeout(90000);
+async function mockInsights(page: Page, onLoad: () => void = () => {}) {
 	const markets = ["Cup final", "Atlas index", "Rocket test"].map(
 		(title, i) => ({
 			id: "m" + i,
@@ -491,6 +488,7 @@ test("insights compare sparse markets, invert NO prices and export the chosen se
 		},
 	];
 	await page.route("**/markets/*/insights?*", (route) => {
+		onLoad();
 		const url = new URL(route.request().url());
 		const ids = [
 			url.pathname.split("/")[2],
@@ -510,6 +508,13 @@ test("insights compare sparse markets, invert NO prices and export the chosen se
 			},
 		});
 	});
+}
+
+test("insights compare sparse markets, invert NO prices and export the chosen series", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	await mockInsights(page);
 	const click = (name: string) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await page.goto(origin);
@@ -559,4 +564,78 @@ test("insights compare sparse markets, invert NO prices and export the chosen se
 	await expect(page.locator(".studyChart h2")).toHaveText("Atlas index");
 	await click("Remove Cup final");
 	await expect(page.locator(".comparisonGrid")).toHaveCount(0);
+});
+
+test("insights replay freezes comparisons, limits exports and refreshes on exit", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	let requests = 0;
+	await mockInsights(page, () => requests++);
+	const button = (name: string) =>
+		page.getByRole("button", { name, exact: true });
+	await page.goto(origin);
+	await button("Insights").click();
+	await expect(page.locator(".studyChart h2")).toHaveText("Cup final", {
+		timeout: 15000,
+	});
+	await button("Compare markets").click();
+	await button("Add Atlas index").click();
+	await expect(page.locator(".compareRow")).toHaveCount(2);
+	const before = requests;
+	await button("Start replay").click();
+	const timeline = page.getByLabel("Replay timeline");
+	await expect(timeline).toHaveValue("0");
+	await expect(page.getByLabel("Primary market")).toBeDisabled();
+	await expect(button("Make primary")).toBeDisabled();
+	await expect(button("Refresh insights")).toBeDisabled();
+	await expect(button("Open market")).toHaveCount(0);
+	await expect(button("Previous interval")).toBeDisabled();
+	await expect(page.locator(".priceLines circle")).toHaveCount(2);
+	await expect(page.locator(".studyStats dd")).toHaveText([
+		"+15 pp",
+		"60 / 30%",
+		"43.75 cr",
+		"4",
+		"4",
+	]);
+	await button("Next interval").click();
+	await expect(page.locator(".priceLines circle")).toHaveCount(3);
+	await expect(
+		page.locator(".compareRow").last().locator("dd").first(),
+	).toHaveText("—");
+	await button("NO").click();
+	await expect(page.locator(".quote")).toContainText("45%");
+	const file = page.waitForEvent("download");
+	await button("Export revealed CSV").click();
+	const csv = await readFile(await (await file).path(), "utf8");
+	expect(csv.trim().split("\r\n")).toHaveLength(4);
+	expect(csv).toContain(",NO,");
+	expect(csv).not.toContain("10:00:00");
+	await page.getByLabel("Playback speed").selectOption("0.5");
+	await button("Play").click();
+	await button("Pause").click();
+	await timeline.press("End");
+	await expect(button("Next interval")).toBeDisabled();
+	await button("Previous interval").click();
+	await expect(page.locator(".inspector")).toContainText(
+		"No trades in this interval",
+	);
+	await page.getByLabel("Playback speed").selectOption("4");
+	await button("Play").click();
+	await expect(timeline).toHaveValue("59");
+	await expect(button("Play")).toBeDisabled();
+	await expect(page.locator(".quote")).toContainText("20%");
+	await page.setViewportSize({ width: 320, height: 820 });
+	await button("Restart replay").click();
+	await expect(timeline).toHaveValue("0");
+	await expect(page.locator(".quote")).toContainText("50%");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	expect(requests).toBe(before);
+	await button("Exit replay").click();
+	await expect(button("Start replay")).toBeVisible();
+	await expect(page.locator(".quote")).toContainText("20%");
+	expect(requests).toBe(before + 1);
 });

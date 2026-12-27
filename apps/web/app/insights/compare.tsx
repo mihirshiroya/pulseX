@@ -103,6 +103,7 @@ export function ComparePicker({
 }
 
 export function Comparison({
+	replaying,
 	series,
 	slot,
 	choose,
@@ -110,6 +111,7 @@ export function Comparison({
 }: {
 	series: Series[];
 	slot: number;
+	replaying: boolean;
 	choose: (id: string) => void;
 	openMarket: (id: string) => void;
 }) {
@@ -127,9 +129,13 @@ export function Comparison({
 					<section className="compareRow" key={s.id}>
 						<div className="seriesTitle">
 							<i style={{ background: colors[i] }} />
-							<button type="button" onClick={() => openMarket(s.id)}>
+							<button
+								type="button"
+								disabled={replaying}
+								onClick={() => openMarket(s.id)}
+							>
 								{s.title}
-								<ArrowUpRight size={15} />
+								{!replaying && <ArrowUpRight size={15} />}
 							</button>
 						</div>
 						<dl>
@@ -165,7 +171,11 @@ export function Comparison({
 						{i === 0 ? (
 							<small>Primary</small>
 						) : (
-							<button type="button" onClick={() => choose(s.id)}>
+							<button
+								type="button"
+								disabled={replaying}
+								onClick={() => choose(s.id)}
+							>
 								Make primary
 							</button>
 						)}

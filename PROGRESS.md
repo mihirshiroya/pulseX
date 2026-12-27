@@ -2,6 +2,12 @@
 
 Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
+## Market insights
+
+All 12 items in the [research and checklist](docs/market-insights.md) are complete. The read-only view supports trade history, three-market comparison, outcome-specific CSV and interval replay. Migration 014 adds a market and timestamp index to trades. Apply it with `pnpm migrate`. The simulator remains private.
+
+All 34 Node tests and 8 Chromium tests passed locally. Two traders and a reconnecting observer exercised a real simulated fill. Controlled histories covered sparse comparisons, inverted prices, replay controls, CSV cutoffs and refresh on exit. The three views fit widths of 320, 390, 768, 902, 1024 and 1360 pixels in Chromium. The throughput results below predate this release and do not measure the history API.
+
 ## Forecast journal
 
 The [research and checklist](docs/forecast-journal.md) cover the private forecast editor, revision history, filtered journal, CSV, scoring and calibration. Migration 013 is additive. The new reads run on demand from the editor and journal. The feature does not submit orders or change account balances. All 30 Node tests and 6 Chromium tests passed locally. The load results below belong to the previously measured revision. This feature release did not rerun the soak.
