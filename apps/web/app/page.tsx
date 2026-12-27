@@ -4,13 +4,54 @@ import { useEffect, useState } from "react";
 import {
 	Activity,
 	ArrowUpRight,
-	ChevronRight,
-	Radio,
 	Wallet,
-	Orbit,
 	Trophy,
 	ChartNoAxesCombined,
+	Rocket,
+	Layers,
+	History,
+	BriefcaseBusiness,
+	ShieldCheck,
+	ChartCandlestick,
+	Search,
+	SlidersHorizontal,
+	ChevronDown,
+	Clock3,
+	BookOpen,
+	Bell,
+	Info,
+	Ticket,
+	TrendingUp,
+	TrendingDown,
+	Minus,
+	Plus,
+	X,
+	type LucideIcon,
 } from "lucide-react";
+import { PriceChart } from "./chart";
+const icons: Record<string, LucideIcon> = {
+	Markets: ChartCandlestick,
+	Portfolio: BriefcaseBusiness,
+	History,
+	Leaderboard: Trophy,
+	Admin: ShieldCheck,
+};
+function identity(title: string): [string, string, LucideIcon] {
+	if (/cup|sports|league|tournament/i.test(title))
+		return ["Sports", "cup", Trophy];
+	if (/index|btc|bitcoin|stock|price/i.test(title))
+		return ["Finance", "index", ChartNoAxesCombined];
+	if (/mission|space|launch|orbit/i.test(title))
+		return ["Space", "launch", Rocket];
+	return ["Event", "event", Activity];
+}
+function date(value: string, year = false) {
+	return new Date(value).toLocaleDateString("en-US", {
+		month: "short",
+		day: "numeric",
+		...(year ? { year: "numeric" } : {}),
+	});
+}
 import { io } from "socket.io-client";
 type Market = {
 	id: string;
@@ -85,6 +126,23 @@ export default function Home() {
 		[qty, size] = useState(1),
 		[online, live] = useState(false);
 	const market = markets.find((m) => m.id === id);
+	const [watch, watching] = useState(false),
+		[action, setAction] = useState("BUY"),
+		[busy, setBusy] = useState(false);
+	function navigate(next: string) {
+		show(!user && next !== "Markets" ? "Account" : next);
+		tell("");
+		window.scrollTo(0, 0);
+	}
+	useEffect(() => {
+		if (
+			page === "Markets" &&
+			filtered.length &&
+			!filtered.some((m) => m.id === id)
+		)
+			select(filtered[0].id);
+	}, [page, filtered, id]);
+
 	const token = user?.token;
 	async function api(
 		path: string,
@@ -139,6 +197,7 @@ export default function Home() {
 	}, [token]);
 	useEffect(() => {
 		set(blank);
+		watching(false);
 		if (!id) return;
 		const socket = io({
 			path: "/stream",
@@ -217,14 +276,9 @@ export default function Home() {
 		? candles
 				.slice()
 				.reverse()
-				.map((c) => ({ price: c.close }))
+				.map((c) => ({ price: c.close, at: c.minute }))
 		: data.trades.slice().reverse();
 	const last = data.trades[0]?.price;
-	const line = points
-		.map((p, i) =>
-			[(i * 600) / Math.max(1, points.length - 1), 200 - p.price * 2].join(","),
-		)
-		.join(" ");
 	const field = (name: string) => (
 		<input
 			required
@@ -234,288 +288,353 @@ export default function Home() {
 		/>
 	);
 	async function run(fn: () => Promise<void>) {
+		if (busy) return;
+		setBusy(true);
 		tell("");
 		try {
 			await fn();
 		} catch (e) {
 			tell(String(e));
+		} finally {
+			setBusy(false);
 		}
 	}
 	return (
 		<>
+			<div className="curtain" aria-hidden="true" />
 			<header>
-				<div className="wrap bar">
-					<strong>
-						<Activity />
+				<div className="wrap navBar">
+					<button
+						type="button"
+						className="brand"
+						onClick={() => navigate("Markets")}
+						aria-label="PulseX home"
+					>
+						<svg aria-hidden="true" viewBox="0 0 40 40">
+							{[0, 60, 120, 180, 240, 300].map((angle) => (
+								<path
+									key={angle}
+									transform={`rotate(${angle} 20 20)`}
+									d="M20 2c6 0 7 9 1 16C12 13 14 3 20 2Z"
+								/>
+							))}
+						</svg>
 						Pulse<span>X</span>
-					</strong>
-					<nav>
+					</button>
+					<nav aria-label="Main">
 						{[
 							"Markets",
 							"Portfolio",
 							"History",
 							"Leaderboard",
 							...(user?.role === "admin" ? ["Admin"] : []),
-						].map((p) => (
-							<button
-								type="button"
-								key={p}
-								className={page === p ? "selected" : ""}
-								onClick={() => show(p)}
-							>
-								{p}
-							</button>
-						))}
+						].map((name) => {
+							const Icon = icons[name];
+							return (
+								<button
+									type="button"
+									key={name}
+									aria-current={page === name ? "page" : undefined}
+									onClick={() => navigate(name)}
+								>
+									<Icon size={17} />
+									{name}
+								</button>
+							);
+						})}
 					</nav>
 					<button
 						type="button"
-						className="mint"
-						onClick={() => show(user ? "Portfolio" : "Account")}
+						className="primary sign"
+						onClick={() => navigate(user ? "Portfolio" : "Account")}
 					>
-						<Wallet size={16} />
-						{wallet
-							? Number(wallet.balance).toLocaleString() + " cr"
-							: "Sign in"}
+						{wallet ? (
+							<>
+								<Wallet size={17} />
+								{Number(wallet.balance).toLocaleString("en-US")} cr
+							</>
+						) : (
+							<>
+								Sign in <ArrowUpRight size={17} />
+							</>
+						)}
 					</button>
 				</div>
 			</header>
 			<main className="wrap">
-				<div className="bar">
-					<h1>{page}</h1>
-					<small>
-						<Radio size={15} /> {online ? "Live" : "Connecting"} · Simulated
-						activity
-					</small>
+				<div className="pageTitle">
+					<div className="heading">
+						<h1>{page}</h1>
+						<small className={online ? "live" : "offline"}>
+							<i />
+							{online ? "Live" : "Connecting"} · Simulated activity
+						</small>
+					</div>
+					{page === "Markets" && (
+						<div className="filters">
+							<label className="search">
+								<Search size={18} />
+								<input
+									type="search"
+									aria-label="Search markets"
+									placeholder="Search markets"
+									value={query}
+									onChange={(e) => {
+										search(e.target.value);
+										more(12);
+									}}
+								/>
+							</label>
+							<label className="filter">
+								<SlidersHorizontal size={16} />
+								<select
+									aria-label="Market state"
+									value={filter}
+									onChange={(e) => {
+										statusFilter(e.target.value);
+										more(12);
+									}}
+								>
+									<option value="">All markets</option>
+									{["active", "paused", "closed", "resolved", "cancelled"].map(
+										(v) => (
+											<option key={v} value={v}>
+												{v[0].toUpperCase() + v.slice(1)}
+											</option>
+										),
+									)}
+								</select>
+								<ChevronDown size={16} />
+							</label>
+						</div>
+					)}
 				</div>
 				{msg && (
-					<button type="button" className="notice" onClick={() => tell("")}>
-						{msg} ×
+					<button
+						type="button"
+						aria-live="polite"
+						className="notice"
+						onClick={() => tell("")}
+					>
+						{msg}
+						<X size={16} />
 					</button>
 				)}
 				{stats?.watches
 					.filter((w) => w.price >= w.target)
 					.map((w) => (
 						<p key={w.market}>
-							Alert · {w.title} reached {w.target} cr
+							<Bell size={14} /> {w.title} reached {w.target} cr
 						</p>
 					))}
 				{page === "Markets" ? (
 					<>
-						<div className="split">
-							<input
-								aria-label="Search markets"
-								type="search"
-								placeholder="Search markets"
-								value={query}
-								onChange={(e) => {
-									search(e.target.value);
-									more(12);
-								}}
-							/>
-							<select
-								aria-label="Market state"
-								value={filter}
-								onChange={(e) => {
-									statusFilter(e.target.value);
-									more(12);
-								}}
-							>
-								<option value="">All markets</option>
-								{["active", "paused", "closed", "resolved", "cancelled"].map(
-									(v) => (
-										<option key={v} value={v}>
-											{v}
-										</option>
-									),
-								)}
-							</select>
-						</div>
-						<p>{filtered.length} matching markets</p>
-						<section className="tiles">
-							{filtered.slice(0, limitRows).map((m, i) => {
-								const Icon = [Trophy, ChartNoAxesCombined, Orbit][i % 3];
+						<section className="tiles" aria-label="Market selection">
+							{filtered.slice(0, limitRows).map((m) => {
+								const [category, art, Icon] = identity(m.title);
 								return (
 									<button
 										type="button"
-										className={id === m.id ? "tile current" : "tile"}
 										key={m.id}
+										className={"tile " + art}
+										aria-pressed={m.id === id}
 										onClick={() => {
 											select(m.id);
 											tell("");
+											watching(false);
+											setBrief(undefined);
 										}}
 									>
-										<Icon />
+										<span className="category">
+											<Icon size={15} />
+											{category}
+										</span>
 										<b>{m.title}</b>
-										<ChevronRight size={16} />
+										<span className="closing">
+											<Clock3 size={13} />
+											{m.status === "active"
+												? "Closes " + date(m.closes)
+												: m.status}
+										</span>
+										<span aria-hidden="true" className="art" />
 									</button>
 								);
 							})}
 						</section>
+						{filtered.length === 0 && (
+							<div className="panel empty">
+								No matching markets
+								<button
+									type="button"
+									onClick={() => {
+										statusFilter("");
+										search("");
+									}}
+								>
+									Show all markets
+								</button>
+							</div>
+						)}
 						{filtered.length > limitRows && (
-							<button type="button" onClick={() => more(limitRows + 12)}>
+							<button
+								type="button"
+								className="more"
+								onClick={() => more(limitRows + 12)}
+							>
 								Show more
 							</button>
 						)}
-						{market ? (
-							<div className="grid">
-								<section>
-									<article>
-										<small>
-											{market.status.toUpperCase()} · CLOSES{" "}
-											{new Date(market.closes).toLocaleDateString()}
-										</small>
-										<h2>{market.title}</h2>
-										<div className="quote">
-											{last ?? "—"}% <small>YES probability</small>
+						{market && filtered.some((m) => m.id === id) && (
+							<div className="workspace">
+								<article className="panel pricePanel">
+									<div className="between">
+										<div className="meta">
+											<span className="state">{market.status}</span>
+											<span>Closes {date(market.closes, true)}</span>
 										</div>
-										<button type="button" onClick={() => setMinute(!minute)}>
-											{minute ? "Show executions" : "1-minute closes"}
-										</button>
-										{minute && (
-											<p>
-												Volume in the displayed minutes ·{" "}
-												{candles.reduce((sum, c) => sum + Number(c.volume), 0)}{" "}
-												shares
-											</p>
-										)}
-										<svg viewBox="0 0 640 210" role="img">
-											<title>Recent YES execution prices</title>
-											<defs>
-												<linearGradient id="fade" x2="0" y2="1">
-													<stop stopColor="#51e5b1" stopOpacity=".35" />
-													<stop
-														offset="1"
-														stopColor="#51e5b1"
-														stopOpacity="0"
-													/>
-												</linearGradient>
-											</defs>
-											{[0, 25, 50, 75, 100].map((n) => (
-												<g key={n}>
-													<path
-														d={"M0 " + (200 - n * 2) + "h600"}
-														stroke="#303943"
-														strokeDasharray="4"
-													/>
-													<text
-														x="609"
-														y={205 - n * 2}
-														fontSize="12"
-														fill="#84939e"
-													>
-														{n}%
-													</text>
-												</g>
-											))}
-											{points.length > 1 && (
-												<>
-													<polygon
-														points={"0,200 " + line + " 600,200"}
-														fill="url(#fade)"
-													/>
-													<polyline
-														points={line}
-														stroke="#51e5b1"
-														strokeWidth="3"
-														fill="none"
-													/>
-												</>
-											)}
-										</svg>
-										<p>{market.rule}</p>
-										{market.outcome && (
-											<p>
-												Outcome {market.outcome} · {market.evidence}
-											</p>
-										)}
-										<button
-											type="button"
-											onClick={() =>
-												run(async () =>
-													setBrief({
-														...(await api("/markets/" + id + "/summary")),
-														id,
-													}),
-												)
-											}
-										>
-											Market summary
-										</button>
-										{brief?.id === id && (
-											<section>
-												<small>
-													{brief.mode === "model"
-														? "AI summary"
-														: "Stored market facts"}
-												</small>
-												<p>{brief.summary}</p>
-												<ol>
-													{brief.sources.map((s) => (
-														<li key={s}>{s}</li>
-													))}
-												</ol>
-											</section>
-										)}
-										{user && (
+										<div className="actions">
 											<button
 												type="button"
+												title="Market summary"
+												aria-label="Market summary"
+												aria-expanded={brief?.id === id}
 												onClick={() =>
-													run(async () => {
-														const value = prompt(
-															"YES target 1–99, blank to remove",
-														);
-														if (value !== null) {
-															await api("/me/watch", {
-																market: id,
-																target: value ? Number(value) : null,
-															});
-															await sync();
-														}
-													})
+													run(async () =>
+														setBrief(
+															brief?.id === id
+																? undefined
+																: {
+																		...(await api(
+																			"/markets/" + id + "/summary",
+																		)),
+																		id,
+																	},
+														),
+													)
 												}
 											>
-												Watch price
+												<BookOpen size={17} />
 											</button>
-										)}
-									</article>
-									<div className="split">
-										<article>
-											<h3>Order book</h3>
-											{data.book
-												.slice()
-												.sort((a, b) => b.price - a.price)
-												.map((r) => (
-													<div className="row" key={String(r.bid) + r.price}>
-														<span className={r.bid ? "yes" : "no"}>
-															{r.bid ? "Bid" : "Ask"} · {r.price} cr
-														</span>
-														{r.qty} shares
-													</div>
-												))}
-										</article>
-										<article>
-											<h3>Latest trades</h3>
-											{data.trades.slice(0, 6).map((t) => (
-												<div
-													className="row"
-													key={t.seq}
-													data-execution={t.at}
-													data-seq={t.seq}
-												>
-													{t.kind} · {t.qty}
-													<span>{t.price} cr</span>
-												</div>
-											))}
-										</article>
+											<button
+												type="button"
+												title="Watch price"
+												aria-label="Watch price"
+												aria-expanded={watch}
+												onClick={() =>
+													user ? watching(!watch) : navigate("Account")
+												}
+											>
+												<Bell size={17} />
+											</button>
+										</div>
 									</div>
-								</section>
-								<article>
-									<h3>Order ticket</h3>
+									<h2>{market.title}</h2>
+									{brief?.id === id && (
+										<section className="brief">
+											<strong>
+												{brief.mode === "model"
+													? "AI summary"
+													: "Stored market facts"}
+											</strong>
+											<p>{brief.summary}</p>
+											<ol>
+												{brief.sources.map((s) => (
+													<li key={s}>{s}</li>
+												))}
+											</ol>
+										</section>
+									)}
+									{watch && (
+										<form
+											className="watch"
+											onSubmit={(e) => {
+												e.preventDefault();
+												const target = new FormData(e.currentTarget).get(
+													"target",
+												);
+												run(async () => {
+													await api("/me/watch", {
+														market: id,
+														target: target ? Number(target) : null,
+													});
+													await sync();
+													watching(false);
+													tell(target ? "Price alert saved" : "Alert removed");
+												});
+											}}
+										>
+											<label>
+												YES target in credits
+												<input
+													type="number"
+													name="target"
+													min={1}
+													max={99}
+													defaultValue={
+														stats?.watches.find((w) => w.market === id)?.target
+													}
+													placeholder="Leave blank to remove"
+												/>
+											</label>
+											<button type="submit">Save alert</button>
+										</form>
+									)}
+									<div className="between priceRow">
+										<div className="quote">
+											{last === undefined ? "—" : last + "%"}
+											<span>YES probability</span>
+										</div>
+										<div className="seg">
+											<button
+												type="button"
+												aria-pressed={!minute}
+												onClick={() => setMinute(false)}
+											>
+												Live
+											</button>
+											<button
+												type="button"
+												aria-pressed={minute}
+												onClick={() => setMinute(true)}
+											>
+												1-minute closes
+											</button>
+										</div>
+									</div>
+									<PriceChart points={points} />
+									{minute && (
+										<p>
+											Volume ·{" "}
+											{candles
+												.reduce((sum, c) => sum + Number(c.volume), 0)
+												.toLocaleString()}{" "}
+											shares
+										</p>
+									)}
+									<div className="rule">
+										<Info size={16} />
+										<div>
+											{market.rule}
+											{market.outcome && (
+												<p>
+													Outcome {market.outcome} · {market.evidence}
+												</p>
+											)}
+										</div>
+									</div>
+								</article>
+								<article className="panel ticket">
+									<div className="between">
+										<h3>
+											<Ticket size={19} /> Order ticket
+										</h3>
+										<span className="limitTag">Limit order</span>
+									</div>
 									<form
 										onSubmit={(e) => {
 											e.preventDefault();
 											if (!user) {
-												show("Account");
+												navigate("Account");
 												return;
 											}
 											const values = Object.fromEntries(
@@ -524,6 +643,7 @@ export default function Home() {
 											run(async () => {
 												await api("/orders", {
 													...values,
+													action,
 													market: id,
 													price,
 													qty,
@@ -534,72 +654,154 @@ export default function Home() {
 											});
 										}}
 									>
-										<div className="split">
+										<div className="seg deal">
+											{["BUY", "SELL"].map((a) => (
+												<button
+													key={a}
+													type="button"
+													aria-pressed={a === action}
+													onClick={() => setAction(a)}
+												>
+													{a === "BUY" ? "Buy" : "Sell"}
+												</button>
+											))}
+										</div>
+										<div className="split outcomes">
 											{["YES", "NO"].map((s) => (
 												<button
 													type="button"
 													key={s}
-													className={side === s ? s.toLowerCase() : ""}
+													aria-pressed={s === side}
+													className={s.toLowerCase()}
 													onClick={() => pick(s)}
 												>
-													{s}
+													{s === "YES" ? (
+														<TrendingUp size={18} />
+													) : (
+														<TrendingDown size={18} />
+													)}
+													<span>{s}</span>
 												</button>
 											))}
 										</div>
-										<label>
-											Action
-											<select name="action">
-												<option>BUY</option>
-												<option>SELL</option>
-											</select>
-										</label>
-										<label>
-											Limit price
-											<input
-												required
-												type="number"
-												min="1"
-												max="99"
-												value={price}
-												onChange={(e) => limit(+e.target.value)}
-											/>
-										</label>
-										<label>
-											Shares
-											<input
-												required
-												type="number"
-												min="1"
-												max="1000"
-												value={qty}
-												onChange={(e) => size(+e.target.value)}
-											/>
-										</label>
-										<label>
+										<div className="split">
+											{(
+												[
+													["Limit price", price, limit, 99],
+													["Shares", qty, size, 1000],
+												] as const
+											).map(([name, value, change, max]) => (
+												<div key={name} className="stepper">
+													<label htmlFor={"step-" + max}>{name}</label>
+													<div>
+														<button
+															type="button"
+															aria-label={"Decrease " + name}
+															disabled={value <= 1}
+															onClick={() => change(value - 1)}
+														>
+															<Minus size={14} />
+														</button>
+														<input
+															id={"step-" + max}
+															required
+															type="number"
+															min={1}
+															max={max}
+															value={value || ""}
+															onChange={(e) => change(+e.target.value)}
+														/>
+														<button
+															type="button"
+															aria-label={"Increase " + name}
+															disabled={value >= max}
+															onClick={() => change(value + 1)}
+														>
+															<Plus size={14} />
+														</button>
+													</div>
+												</div>
+											))}
+										</div>
+										<label className="duration">
 											Time in force
 											<select name="tif">
-												<option>GTC</option>
-												<option>IOC</option>
-												<option>FOK</option>
+												<option value="GTC">Good till cancelled</option>
+												<option value="IOC">Immediate or cancel</option>
+												<option value="FOK">Fill or kill</option>
 											</select>
 										</label>
-										<div className="row">
-											Order value<b>{price * qty} cr</b>
+										<div className="between value">
+											Order value<b>{(price * qty).toLocaleString()} cr</b>
 										</div>
 										<button
 											type="submit"
-											disabled={market.status !== "active"}
-											className="mint"
+											className="primary"
+											disabled={market.status !== "active" || busy}
 										>
-											{user ? "Place order" : "Sign in to trade"}
-											<ArrowUpRight size={18} />
+											{user ? "Place order" : "Sign in to trade"}{" "}
+											<ArrowUpRight size={17} />
 										</button>
 									</form>
-									<p>Virtual credits only · No cash value</p>
+									<small>
+										<ShieldCheck size={14} />
+										Virtual credits only · No cash value
+									</small>
 								</article>
+								<section className="split depth">
+									<article className="panel">
+										<h3>
+											<Layers size={18} /> Order book
+										</h3>
+										<div className="split book">
+											{[true, false].map((bid) => (
+												<div className="scroll" key={String(bid)}>
+													<strong className={bid ? "yes" : "no"}>
+														{bid ? "Bids" : "Asks"}
+													</strong>
+													{!data.book.some((r) => r.bid === bid) && (
+														<p>No orders</p>
+													)}
+													{data.book
+														.filter((r) => r.bid === bid)
+														.sort((a, b) =>
+															bid ? b.price - a.price : a.price - b.price,
+														)
+														.map((r) => (
+															<div className="row" key={r.price}>
+																<span className={bid ? "yes" : "no"}>
+																	{r.price} cr
+																</span>
+																<span>
+																	{r.qty} {r.qty === 1 ? "share" : "shares"}
+																</span>
+															</div>
+														))}
+												</div>
+											))}
+										</div>
+									</article>
+									<article className="panel">
+										<h3>
+											<Activity size={18} /> Latest trades
+										</h3>
+										{!data.trades.length && <p>No trades yet</p>}
+										{data.trades.slice(0, 6).map((t) => (
+											<div
+												className="row"
+												key={t.seq}
+												data-execution={t.at}
+												data-seq={t.seq}
+											>
+												<span>
+													{t.kind} · {t.qty}
+												</span>
+												<b>{t.price} cr</b>
+											</div>
+										))}
+									</article>
+								</section>
 							</div>
-						) : (
-							<article>No published markets yet.</article>
 						)}
 					</>
 				) : !user ? (
@@ -630,7 +832,7 @@ export default function Home() {
 							{field("email")}
 							{field("password")}
 							<small>Use at least 10 characters</small>
-							<button type="submit" id="register" className="mint">
+							<button type="submit" id="register" className="primary">
 								Create account
 							</button>
 							<button type="submit" id="login">
