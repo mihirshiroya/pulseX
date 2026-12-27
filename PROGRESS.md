@@ -69,3 +69,16 @@ GitHub returned HTTP 403 for runner log storage, including the first failed 30-s
 [Workspace rerun at e75d0b3](load/results/workspace-35.jsonl) after migration 012 completed 15,000 HTTP 200 responses, 7,500 trades, 7,500 socket samples and all 75 browser samples. It **failed** with 24,938 ms HTTP p95, 828 ms scheduling delay p95, 994 ms socket p95 and 901 ms browser p95. The ledger and post-drain invariants passed. The run issued orders for 30.01 seconds and responses took 55.38 seconds from the start. The intake queue had only one transaction in flight even across independent markets.
 
 The next intake change allows two batches of up to 32 orders, retaining the 64-order in-flight bound. Batches cannot overlap a wallet or market. Dispatch takes an ordered prefix of the waiting queue, so queued competitors cannot overtake one another. A database lock test verifies that an independent order can finish while an earlier batch waits. All 22 local tests passed.
+
+### Hosted 30-second comparisons
+
+Both jobs on Node 24.24.0 with four CPUs and 15,983 MiB of RAM completed 15,000 orders, 7,500 trades, all 75 browser samples and SQL verification. Both missed the latency targets. The runners used different CPUs, so these results do not establish the causal effect of concurrency.
+
+| Revision and runner | API p95 | Socket p95 | Browser p95 |
+|---|---:|---:|---:|
+| [615518d, EPYC 7763](load/results/runner-160989211373.jsonl) | 23,572 ms | 1,331 ms | 1,353 ms |
+| [df5f02e, EPYC 9V74](load/results/runner-160989972282.jsonl) | 25,581 ms | 334 ms | 337 ms |
+
+The workspace rerun of df5f02e missed the issue-rate tolerance, with 13,073 HTTP successes, 1,728 timeouts and 199 connection resets. After drain 14,463 orders had committed. A transport failure does not prove rejection. The client must retry with its original idempotency key. The benchmark does not retry orders.
+
+The revised generator bounds concurrent HTTP sockets at 128, includes time in the client queue, and reports API intake separately from client timings. Its local two-second check completed 1,000 responses and 500 trades, maintained 5,000 connections and captured all five browser samples. It correctly failed the latency gate at 2,247 ms. SQL checks passed.

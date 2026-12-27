@@ -1,0 +1,4 @@
+{"window":1,"p95":23572.46669599999,"connected":5000}
+{"seconds":30,"accountCount":84,"grant":0,"marketCount":100,"ack":5000,"lowest":5000,"orders":15000,"issued":29997.965037999995,"elapsed":47857.749262,"codes":{"200":15000},"p95":23572.46669599999,"p95ScheduleDelay":3.2433149999997113}
+{"totals":{"accepted":15000,"filled":15000},"trades":7500,"connected":5000,"lowest":5000,"updates":384200,"deliverySamples":7500,"tradeToSocketP95":1331}
+{"browserSamples":75,"expected":75,"tradeToBrowserP95":1353,"max":1411}

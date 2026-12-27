@@ -25,6 +25,13 @@ const users = [],
 	codes = {};
 const run = crypto.randomUUID();
 const base = "http://127.0.0.1:4000";
+// A backlog must not cause an unbounded TCP connection storm. Start the
+// latency clock before request() so waiting for a socket remains measured.
+const agent = new http.Agent({
+	keepAlive: true,
+	maxSockets: 128,
+	maxFreeSockets: 128,
+});
 const headers = { "content-type": "application/json" };
 const accountCount = Math.min(120, 2 * Math.ceil(orders / 360));
 const grant = Math.max(0, Math.ceil(orders / accountCount) * 50 - 10000);
@@ -110,6 +117,7 @@ function submit(i) {
 		const req = http.request(
 			base + "/orders",
 			{
+				agent,
 				method: "POST",
 				headers: {
 					...headers,
@@ -211,7 +219,13 @@ try {
 				[markets, "filled"],
 			)
 		).rows[0];
-		if (totals.filled === orders || latencies.length !== orders) break;
+		if (
+			totals.filled === orders ||
+			(latencies.length !== orders &&
+				i >= 20 &&
+				totals.accepted === totals.filled)
+		)
+			break;
 		await sleep(500);
 	}
 	await sleep(1000);
@@ -261,6 +275,7 @@ try {
 		"window exceeded 100 ms",
 	);
 } finally {
+	agent.destroy();
 	await observer?.close();
 	for (const s of sockets) s.close();
 	await db.query(

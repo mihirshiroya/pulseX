@@ -44,6 +44,7 @@ jobs:
           status=0
           node load/scale.mjs | tee "$RUNNER_TEMP/results" || status=$?
           # Make aggregates accessible via the Checks API even if log storage is unavailable.
+          echo "::notice::Server $(node load/timings.mjs "$RUNNER_TEMP/pulse.log")"
           aggregates=""
           while read -r line; do
             case "$line" in
