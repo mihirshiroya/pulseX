@@ -24,11 +24,21 @@ PulseX already tracks trading returns. The journal answers a different question.
 
 ## 52 · Measure accuracy
 
-- [ ] Show individual and mean binary Brier scores for final YES/NO forecasts only.
-- [ ] Compare the user and the last trade on exactly the same quoted, settled markets.
-- [ ] Show calibration by probability band with sample counts, including 0% and 100%.
-- [ ] Surface resolution evidence, explain scoring and reconcile the scorecard with active filters and empty states.
+- [x] Show individual and mean binary Brier scores for final YES/NO forecasts only.
+- [x] Compare the user and the last trade on exactly the same quoted, settled markets.
+- [x] Show calibration by probability band with sample counts, including 0% and 100%.
+- [x] Surface resolution evidence, explain scoring and reconcile the scorecard with active filters and empty states.
 
 ## Verification
 
 Exercise migrations, ownership, concurrency and cutoff rules against PostgreSQL. Verify save, revise, reopen, filter and export in Chromium. Test settled outcomes, missing prices and voids against fixed examples. Verify layout on phones and desktop. Keep the simulator private and preserve the existing launch gates.
+
+Local verification passed 30 Node tests and 6 Chromium tests. The PostgreSQL test exercised account isolation, concurrent saves, market close, settlement and final scoring. The browser saved and revised a real test forecast, reloaded it, downloaded its filtered CSV and reopened the history. The comparison and calibration browser checks used fixed results for two settled markets and one void. Both views fit at 320, 390, 768, 1024 and 1360 pixels with sample data.
+
+## Use the journal
+
+Sign in, open an active market, expand **My forecast**, enter a probability from 0 to 100 and save. Reopen the panel to add a revision. An earlier revision stays in the history. If another tab has already saved, copy any unsaved reasoning before reloading the latest revision. Forecasting closes at the market deadline even if the close worker is delayed.
+
+Open **Journal** to review the latest revision for each market. The view refreshes every 30 seconds and on demand. Waiting includes paused markets and markets pending a result. A price gap uses the last YES trade known at save time, measured in percentage points. The filtered CSV includes private notes and evidence. Keep downloaded files private.
+
+Run `pnpm migrate` when upgrading an existing database. Migration 013 creates the forecast table. The API reads the signed-in identity from the access token. GET /me/forecasts returns the latest revision of each market. GET /me/forecasts/:market returns the newest 20 revisions and accepts an exclusive before revision number. POST to the same market route with probability, note and previous (0 for the first revision). A 409 indicates a stale revision or unavailable market. No external service is used for scoring.

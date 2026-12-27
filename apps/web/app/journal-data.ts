@@ -1,4 +1,5 @@
 import type { Revision } from "./forecast";
+import { brier } from "./scores";
 import { cell } from "./csv";
 
 export type JournalRow = Revision & {
@@ -41,7 +42,7 @@ export function selectRows(
 export function journalCsv(rows: JournalRow[], now: number) {
 	return (
 		[
-			"Market ID,Question,Stage,Close UTC,Recorded UTC,Revision,Forecast YES %,Last trade YES %,Note,Outcome,Evidence",
+			"Market ID,Question,Stage,Close UTC,Recorded UTC,Revision,Forecast YES %,Last trade YES %,Note,Outcome,Evidence,Brier score",
 			...rows.map((row) =>
 				[
 					cell(row.market),
@@ -55,6 +56,7 @@ export function journalCsv(rows: JournalRow[], now: number) {
 					cell(row.note),
 					row.outcome ?? "",
 					cell(row.evidence ?? ""),
+					brier(row) ?? "",
 				].join(","),
 			),
 		].join("\r\n") + "\r\n"

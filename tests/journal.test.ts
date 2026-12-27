@@ -45,3 +45,53 @@ test("journal labels deadlines, paused markets and voids; filters, sorts and exp
 	assert.ok(csv.includes(`"'=Title"`));
 	assert.ok(csv.includes(`75,,"' +note,""test"""`));
 });
+
+import { brier, summarizeForecasts } from "../apps/web/app/scores";
+test("binary scores use final outcomes and paired comparisons exclude missing quotes on both sides", () => {
+	const yes: JournalRow = {
+		...entry,
+		outcome: "YES",
+		probability: 70,
+		price: 60,
+	};
+	const no: JournalRow = {
+		...entry,
+		outcome: "NO",
+		probability: 70,
+		price: null,
+	};
+	assert.equal(brier(yes), 0.09);
+	assert.equal(brier(no), 0.49);
+	assert.equal(brier(entry), null);
+	const result = summarizeForecasts([
+		yes,
+		no,
+		entry,
+		{ ...yes, outcome: "VOID" },
+	]);
+	assert.equal(result.count, 2);
+	assert.equal(result.quoted, 1);
+	assert.equal(result.mean, 0.29);
+	assert.equal(result.matched, 0.09);
+	assert.equal(result.benchmark, 0.16);
+	assert.equal(result.bands.length, 1);
+	assert.equal(result.bands[0].rate, 50);
+	assert.equal(result.bands[0].forecast, 70);
+	assert.equal(summarizeForecasts([no]).benchmark, null);
+	assert.equal(summarizeForecasts([entry]).mean, null);
+});
+test("calibration includes both endpoints exactly once and preserves perfect zero scores", () => {
+	const rows = [0, 19, 20, 40, 60, 79, 80, 100].map((probability) => ({
+		...entry,
+		probability,
+		outcome: "NO" as const,
+	}));
+	const result = summarizeForecasts(rows);
+	assert.deepEqual(
+		result.bands.map((b) => b.count),
+		[2, 1, 1, 2, 2],
+	);
+	assert.equal(result.bands[4].forecast, 90);
+	assert.equal(summarizeForecasts([rows[0]]).mean, 0);
+	assert.equal(brier(rows[7]), 1);
+});

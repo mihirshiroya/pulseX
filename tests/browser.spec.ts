@@ -338,3 +338,77 @@ test("private forecast saves revisions without orders and survives reload", asyn
 		await pool.query("update markets set status='paused' where id=$1", [id]);
 	}
 });
+
+test("journal scoring compares only matching settled forecasts and follows filters", async ({
+	page,
+}) => {
+	test.setTimeout(60000);
+	const sample = {
+		market: "A",
+		title: "City cup",
+		probability: 70,
+		price: 60,
+		revision: 2,
+		note: "Starting lineup",
+		recorded: "2026-01-01T00:00:00Z",
+		closes: "2026-01-02T00:00:00Z",
+		outcome: "YES",
+		status: "resolved",
+		evidence: "Official score",
+	};
+	const rows = [
+		sample,
+		{
+			...sample,
+			market: "B",
+			title: "Index",
+			price: null,
+			note: "No quote",
+			outcome: "NO",
+		},
+		{
+			...sample,
+			market: "C",
+			title: "Rocket",
+			note: "Delay",
+			status: "cancelled",
+			outcome: "VOID",
+		},
+	];
+	const data: Record<string, unknown> = {
+		"/auth/refresh": {
+			email: "alex@example.org",
+			role: "trader",
+			token: "sample",
+		},
+		"/me/stats": { watches: [], top: [] },
+		"/me/portfolio": { balance: 10000, positions: [], orders: [] },
+		"/me/ledger": [],
+		"/me/forecasts": rows,
+		"/markets": [],
+	};
+	for (const [path, json] of Object.entries(data))
+		await page.route(origin + path, (r) => r.fulfill({ json }));
+	await page.goto(origin);
+	await expect(page.getByText("10,000 cr", { exact: true })).toBeVisible({
+		timeout: 15000,
+	});
+	await page.getByRole("button", { name: "Journal", exact: true }).click();
+	await expect(page.locator(".scoreSummary strong")).toHaveText("0.2900");
+	await expect(page.locator(".comparison b")).toHaveText(["0.0900", "0.1600"]);
+	await expect(page.locator(".band")).toContainText("1 YES out of 2");
+	await expect(page.locator(".evidence").first()).toContainText(
+		"Official score",
+	);
+	await page.setViewportSize({ width: 320, height: 850 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await page.getByLabel("Search forecasts").fill("No quote");
+	await expect(page.locator(".scoreSummary strong")).toHaveText("0.4900");
+	await expect(page.locator(".comparison")).toHaveCount(0);
+	await page.getByLabel("Search forecasts").clear();
+	await page.getByLabel("Forecast stage").selectOption("Void");
+	await expect(page.getByText(/No scored forecasts/)).toBeVisible();
+	await expect(page.locator(".band")).toHaveCount(0);
+});

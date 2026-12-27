@@ -1,3 +1,5 @@
+import { Scorecard } from "./scorecard";
+import { brier } from "./scores";
 import { useState, useEffect } from "react";
 import { ArrowUpRight, BookOpen, Download, RefreshCw } from "lucide-react";
 import { difference, type ForecastApi } from "./forecast";
@@ -158,41 +160,55 @@ export function Journal({ api, token, openMarket, explore }: Props) {
 										<BookOpen size={18} />
 										Forecasts ({visible.length})
 									</h3>
-									{visible.map((row) => (
-										<section key={row.market} className="journalEntry">
-											<div className="between">
+									{visible.map((row) => {
+										const score = brier(row);
+										return (
+											<section key={row.market} className="journalEntry">
+												<div className="between">
+													<small>
+														{stage(row, updated)} ·{" "}
+														{row.outcome ??
+															"Close " + new Date(row.closes).toLocaleString()}
+													</small>
+													<small>
+														{row.revision === 1
+															? "1 revision"
+															: row.revision + " revisions"}
+													</small>
+												</div>
+												<button
+													type="button"
+													className="openPrediction"
+													onClick={() => openMarket(row.market)}
+												>
+													{row.title}
+													<ArrowUpRight size={16} />
+												</button>
+												<div className="predictionLine">
+													<strong>{row.probability}% YES</strong>
+													<small>
+														{difference(row.probability, row.price)} at save
+													</small>
+													{score !== null && (
+														<small className="scoreValue">
+															Brier {score.toFixed(4)}
+														</small>
+													)}
+												</div>
+												{row.evidence && (
+													<div className="evidence">
+														<b>Evidence</b> · {row.evidence}
+													</div>
+												)}
+												{row.note && <p className="journalNote">{row.note}</p>}
 												<small>
-													{stage(row, updated)} ·{" "}
-													{row.outcome ??
-														"Close " + new Date(row.closes).toLocaleString()}
+													Saved {new Date(row.recorded).toLocaleString()}
 												</small>
-												<small>
-													{row.revision === 1
-														? "1 revision"
-														: row.revision + " revisions"}
-												</small>
-											</div>
-											<button
-												type="button"
-												className="openPrediction"
-												onClick={() => openMarket(row.market)}
-											>
-												{row.title}
-												<ArrowUpRight size={16} />
-											</button>
-											<div className="predictionLine">
-												<strong>{row.probability}% YES</strong>
-												<small>
-													{difference(row.probability, row.price)} at save
-												</small>
-											</div>
-											{row.note && <p className="journalNote">{row.note}</p>}
-											<small>
-												Saved {new Date(row.recorded).toLocaleString()}
-											</small>
-										</section>
-									))}
+											</section>
+										);
+									})}
 								</article>
+								<Scorecard rows={visible} />
 							</div>
 						)}
 					</>

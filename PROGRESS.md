@@ -2,6 +2,10 @@
 
 Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
+## Forecast journal
+
+The [research and checklist](docs/forecast-journal.md) cover the private forecast editor, revision history, filtered journal, CSV, scoring and calibration. Migration 013 is additive. The new reads run on demand from the editor and journal. The feature does not submit orders or change account balances. All 30 Node tests and 6 Chromium tests passed locally. The load results below belong to the previously measured revision. This feature release did not rerun the soak.
+
 ## Full-scale and soak results
 
 **Passed on main at 84a4607** in [GitHub Actions run 52066951558](https://github.com/mihirshiroya/pulseX/actions/runs/52066951558) with the [PostgreSQL capacity profile](ops/load.yaml). The following documentation and results commit changes no runtime code. Both jobs used independent production-mode stacks, with Chromium and the load generator sharing the runner. No private workspace data was used.

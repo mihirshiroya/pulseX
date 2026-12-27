@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "../apps/api/server";
-import { pool } from "../packages/db";
+import { settle, resolve } from "../apps/worker/settle";
+import { summarizeForecasts } from "../apps/web/app/scores";
+import { pool, tx } from "../packages/db";
 test("private revisions capture the trade at save time, enforce cutoffs and reject concurrent edits", async (t) => {
 	const app = await create();
 	await app.listen(0, "127.0.0.1");
@@ -103,14 +105,17 @@ test("private revisions capture the trade at save time, enforce cutoffs and reje
 			409,
 		);
 	}
-	await pool.query(
-		"update markets set status='resolved',outcome='NO',evidence='Official result' where id=$1",
-		[id],
-	);
+	await pool.query("update markets set status='closed' where id=$1", [id]);
+	await settle({ type: "CLOSED", marketId: id, seq: 1 });
+	await tx((c) => resolve(c, id, "NO", "Official result"));
 	const latest = await (await request(a.token, "")).json();
 	assert.equal(latest.length, 1);
 	assert.equal(latest[0].probability, 100);
 	assert.equal(latest[0].evidence, "Official result");
+	const summary = summarizeForecasts(latest);
+	assert.equal(summary.count, 1);
+	assert.equal(summary.mean, 1);
+	assert.equal(summary.benchmark, 0.3844);
 	assert.equal(
 		(await pool.query("select balance from accounts where id=$1", [a.id]))
 			.rows[0].balance,
