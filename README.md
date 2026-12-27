@@ -29,7 +29,11 @@ In apps/ai install requirements.txt in a virtual environment, run `python -m uni
 
 On Linux run `docker compose -f ops/metrics.yaml up -d` with host networking. Open the PulseX dashboard in local Grafana (3100), backed by Prometheus (9090). The API, engine and gateway export OpenTelemetry metrics on 9464–9466. Match the order response X-Correlation-ID to JSON intake, matching and trade delivery records. Delivery measures database trade timestamp through gateway emission, excluding browser rendering. Coalescing can omit intermediate samples.
 
-## Measurements
+## Performance under load
+
+See [the performance report](PROGRESS.md#full-scale-and-soak-results) for the latest 30-second and five-minute measurements, window-level p95, browser coverage and earlier failures. Use the [PostgreSQL capacity profile](ops/load.yaml) to reproduce the benchmark. The default demo uses the standard PostgreSQL image settings.
+
+## Earlier measurements
 
 Local Linux cloud instance, 4 CPU quota (Xeon Platinum 8573C), 32 GiB memory limit, Node 24.22.3, PostgreSQL 17, Redis 8 and Kafka 4 on the same machine. Run `pnpm exec tsx apps/engine/bench.ts` for the pure book. Run `k6 run load/smoke.js` with an active simulated market on an isolated stack.
 
@@ -43,7 +47,7 @@ Local Linux cloud instance, 4 CPU quota (Xeon Platinum 8573C), 32 GiB memory lim
 | Trade to socket p95, 7,500 samples | 242 ms | transport only |
 | Trade to browser p95, separate 40-trade run | 140 ms | <250 ms |
 
-The initial k6 smoke measured 195.85 ms p95 with five virtual users sharing one wallet. The [concurrent run](load/results/scale.jsonl) used a Node generator, 84 accounts and 100 markets. It measured HTTP order submission and socket receipt. The [Chromium run](load/results/browser.json) timed DOM updates plus two animation frames separately. Browser latency under full load and sustained performance beyond 30 seconds remain unverified. See [the verification record](PROGRESS.md) for revisions and earlier misses.
+The initial k6 smoke measured 195.85 ms p95 with five virtual users sharing one wallet. The [concurrent run](load/results/scale.jsonl) used a Node generator, 84 accounts and 100 markets. It measured HTTP order submission and socket receipt. The [Chromium run](load/results/browser.json) timed DOM updates plus two animation frames separately. These historical measurements predate the concurrent browser and five-minute checks.
 
 For failure drills use a disposable Compose stack. Stop Redis, restart Kafka and start Redis again during bot activity. Wait for both consumers to rejoin. Kill the engine process and restart pnpm dev if Turbo exits. Stop bots and wait for the queue to drain. Run `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pulse pulse < load/verify.sql` against the selected demo database. The checks compare wallet balances, escrow, both sides of every pair, fills and event sequences.
 
@@ -85,7 +89,21 @@ The application is a local simulator. Use HTTPS and review authentication, acces
 
 ### Concurrent order and socket test
 
-Use a dedicated private stack and export the same DATABASE_URL as the local API. Run `SECONDS_LOAD=30 node load/scale.mjs` on Node 24. The generator registers traders through the normal public API (waiting for registration rate limits), creates 100 temporary markets, requires 5,000 acknowledged subscriptions and schedules opposing single-share GTC orders every 2 ms. It reports client response times, scheduling delay, socket delivery for one observer per market, actual fills and open connections. It pauses the test markets on completion. Set SECONDS_LOAD to extend the 10 second default. Run load/verify.sql after draining. The generator shares the application's CPU quota.
+Run the [PulseX load workflow](.github/workflows/load.yml) manually for independent 30-second and 300-second jobs. Each uses a fresh database and broker. For a local run, use a dedicated private Linux machine with at least 8 GiB RAM, Node 24, pnpm and Docker. Start with no other PulseX services listening. Install the frozen dependencies first.
+
+```bash
+ulimit -n 16384
+docker compose -f compose.yaml -f ops/load.yaml up -d
+pnpm exec next build apps/web --webpack
+pnpm exec playwright install chromium
+docker compose exec -T postgres createdb -U pulse pulse_soak
+export DATABASE_URL=postgresql://pulse:dev@127.0.0.1:5432/pulse_soak
+NODE_ENV=production pnpm exec bash ops/start.sh
+```
+
+In a second terminal, set the same DATABASE_URL and file descriptor limit. Use `BROWSER_LOAD=1 SECONDS_LOAD=30 node load/scale.mjs` or set SECONDS_LOAD to 300 for a five-minute soak. The soak gives each newly registered trader additional fictional credits through balanced ledger entries. Only the local pulse_soak database supports these grants. After drain run `docker compose exec -T postgres psql -U pulse pulse_soak -v ON_ERROR_STOP=1 < load/verify.sql`.
+
+The generator registers traders through the normal public API (waiting for registration rate limits), creates 100 temporary markets, requires 5,000 acknowledged subscriptions and schedules opposing single-share GTC orders every 2 ms. It reports client response times, scheduling delay, socket delivery for one observer per market, actual fills and open connections. It pauses the test markets on completion. The generator shares the application's CPU quota.
 
 On the initial run 4,994/5,000 requests were accepted, with a p95 of 11,909 ms. PostgreSQL reported deadlocks between admission row locks and settlement foreign key checks. Changing the user and market locks to FOR NO KEY UPDATE preserved serialization with state changes. The next run accepted and filled all 5,000 orders, producing exactly 2,500 trades, but p95 was still 4,503 ms. Both runs kept all 5,000 subscriptions. The second run overlapped idle sockets from the first during drain. The 100-order k6 smoke p95 improved from 149.6 to 53.14 ms before the scale tests.
 

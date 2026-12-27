@@ -2,6 +2,33 @@
 
 Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
+## Full-scale and soak results
+
+**Passed on main at 84a4607** in [GitHub Actions run 52066951558](https://github.com/mihirshiroya/pulseX/actions/runs/52066951558) with the [PostgreSQL capacity profile](ops/load.yaml). The following documentation and results commit changes no runtime code. Both jobs used independent production-mode stacks, with Chromium and the load generator sharing the runner. No private workspace data was used.
+
+| Measurement | [30 seconds](load/results/runner-160992669008.jsonl) | [Five minutes](load/results/runner-160992668582.jsonl) |
+|---|---:|---:|
+| Scheduled orders/s | 500 | 500 |
+| Issuance duration | 29.997 s | 299.998 s |
+| Minimum subscribed Socket.IO clients | 5,000 | 5,000 |
+| HTTP 200 responses and filled orders | 15,000 / 15,000 | 150,000 / 150,000 |
+| HTTP failures | 0 | 0 |
+| Client POST /orders p95 | **11.99 ms** | **10.23 ms** |
+| Highest 30-second window p95 | 11.99 ms | 10.77 ms |
+| Scheduling delay p95 | 0.61 ms | 1.29 ms |
+| Server intake p95 | 10.70 ms | 8.52 ms |
+| Trades and socket samples | 7,500 | 75,000 |
+| Trade to socket p95 | 104 ms | 106 ms |
+| Trade to Chromium p95 | **118 ms** | **120 ms** |
+| Rendered trades in observed market | 75 / 75 | 750 / 750 |
+| Slowest observed browser update | 143 ms | 136 ms |
+
+The ten consecutive soak windows measured 10.51, 9.99, 9.89, 10.25, 10.49, 9.63, 9.88, 10.77, 10.48 and 10.59 ms HTTP p95. Both jobs passed ledger, escrow, position, fill, sequencing and drain checks.
+
+Each job had four CPUs, Node 24.24.0, PostgreSQL 17, Kafka 4 and Redis 8. The 30-second job ran on AMD EPYC 9V45 with 15,983 MiB RAM. The soak ran on Intel Xeon 6975P-C with 15,700 MiB. The local demo retains the default PostgreSQL settings. Earlier runs with those defaults missed the targets, as recorded below. Runner hardware varied, so the results apply to the tested configurations and do not isolate the effect of any single setting.
+
+The API measurement starts before requesting an HTTP connection and ends after the response body. The separate browser clock starts at trade insertion and ends after the DOM update and two animation frames. One Chromium page observed one of 100 markets in addition to the 5,000 socket clients. These are loopback measurements. Internet latency, 5,000 rendered browser sessions, single-market contention and multi-hour endurance remain untested. See [reproduction instructions](README.md#concurrent-order-and-socket-test).
+
 ## PRD checks in order
 
 | Step | Evidence and scope |
@@ -14,12 +41,12 @@ Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main 
 | 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. BTC reference parsing and failure behavior covered by fixtures. Live provider check returned HTTP 403. Playwright verified two traders and a third disconnected browser that recovered the missed fill after reconnecting. A separate 40-trade Chromium run measured 140 ms p95 to DOM update plus two animation frames (68–218 ms). This was not concurrent with the 5,000-socket test. |
 | 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Admin-reviewed pairs require evidence. Two executions flag a linked pair, ten flag other frequent counterparties. Link and unlink actions are audited. Alerts never automatically suspend traders. |
 | 12 | Prometheus targets and Grafana provisioned. Prometheus returned both Kafka lag series and live order-to-gateway samples. All nine dashboard queries were accepted. FastAPI also flagged a synthetic volume spike over HTTP. |
-| 13 | Concurrent scale test and ledger reconciliation passed as recorded below. Keep API, socket and browser measurements separate. |
+| 13 | See the full-scale and soak results above. The benchmark measures HTTP order submission, socket delivery and browser rendering independently. |
 | 14 | Private demo on localhost port 3000 with three active markets. ffprobe confirmed the 180-second walkthrough. Compose config passed. The offline Node 24 Docker build at 085b077 passed. Its production Next.js server on loopback port 3010 passed a socket subscription and the three-browser test against the running workspace backend. The temporary web container was stopped. Two Kubernetes resources passed strict 1.34 schema validation. Cluster execution remains blocked. |
 
-## Concurrent load evidence
+## Historical concurrent load evidence
 
-The service processes ran the admission, batching, projector and ranking changes through a9f05d2. The benchmark predates subsequent changes including Google sign-in, summaries and additional telemetry. No full-load result is claimed for those revisions. See [the recorded output](load/results/scale.jsonl). Node 24.22.3, Xeon Platinum 8573C, four CPU quota, 32 GiB memory limit. PostgreSQL 17, Redis 8, Kafka 4 and load generator shared the host. API ran in production mode. No durability or rate limits were disabled.
+The service processes ran the admission, batching, projector and ranking changes through a9f05d2. The benchmark predates subsequent changes including Google sign-in, summaries and additional telemetry. See the newer full-scale and soak results above for tests that include those changes. See [the recorded output](load/results/scale.jsonl). Node 24.22.3, Xeon Platinum 8573C, four CPU quota, 32 GiB memory limit. PostgreSQL 17, Redis 8, Kafka 4 and load generator shared the host. API ran in production mode. No durability or rate limits were disabled.
 
 Run with a dedicated database and matching broker, the local stack started and DATABASE_URL exported. Use `SECONDS_LOAD=30 node load/scale.mjs` and then run load/verify.sql after drain. The 84 accounts registered before timing. Each of 100 markets had 50 acknowledged Socket.IO consumers. Requests alternate one-share YES and NO limit buys at 50. This measures a distributed workload, not one hot market or a soak test.
 
@@ -88,3 +115,13 @@ The revised generator bounds concurrent HTTP sockets at 128, includes time in th
 The [615518d soak](load/results/runner-160989211587.jsonl) kept 5,000 connections and completed 150,000 orders and 75,000 trades. SQL checks passed. API p95 was 7,102 ms overall. Windows 1–2 exceeded 10 seconds, window 3 measured 27 ms and windows 7–10 ranged from 480 to 573 ms. The browser rendered 747 of 750 expected executions at 1,545 ms p95 among observed trades. The run failed.
 
 The dedicated benchmark profile uses `docker compose -f compose.yaml -f ops/load.yaml up -d`. The aim is to refresh planner statistics earlier as empty tables grow and provide more space for hot rows and WAL. It requires an 8 GiB or larger host. Normal demo settings are unchanged. A separate local PostgreSQL 17 container verified the 1 GiB buffer pool and one-second autovacuum interval with fsync, synchronous_commit and full_page_writes all on.
+
+### Further comparisons with default PostgreSQL settings
+
+| Revision and job | Duration | Client order p95 | Socket p95 | Browser p95 | Browser samples |
+|---|---:|---:|---:|---:|---:|
+| [df5f02e](load/results/runner-160989972533.jsonl) | 300 s | 2,622.95 ms | 411 ms | 469 ms | 750/750 |
+| [ae551d3](load/results/runner-160991903833.jsonl) | 30 s | 21,056.37 ms | 381 ms | 397 ms | 75/75 |
+| [ae551d3](load/results/runner-160991903651.jsonl) | 300 s | 5,993.23 ms | 353 ms | 360 ms | 750/750 |
+
+All three held 5,000 subscriptions, filled every order and passed SQL checks. All missed the latency targets. The HTTP cap in ae551d3 prevented connection growth but requests still queued. Internal intake p95 was 864.65 ms for 30 seconds and 380.85 ms for five minutes. Those server measurements exclude time waiting for a client connection. The 30-second comparison on df5f02e and both earlier hosted soaks on 959ecf9 and e75d0b3 also failed. The two earliest benchmark revisions lack accessible job logs, so their latency is unknown.
