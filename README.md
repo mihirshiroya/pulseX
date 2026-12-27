@@ -1,5 +1,7 @@
 # PulseX
 
+[Forecast journal research and checklist](docs/forecast-journal.md)
+
 [Trader tools research and checklist](docs/trader-tools.md)
 
 [Watch the three-minute walkthrough](docs/demo.mp4) · [Verification record and release gates](PROGRESS.md)
