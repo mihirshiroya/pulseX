@@ -3,6 +3,7 @@ import "@fontsource-variable/space-grotesk";
 import { PulseTheme } from "./theme";
 import "./tokens.css";
 import "./style.css";
+import "./views.css";
 export const metadata = { title: "PulseX • Market simulator" };
 export default function Layout({ children }: { children: React.ReactNode }) {
 	return (

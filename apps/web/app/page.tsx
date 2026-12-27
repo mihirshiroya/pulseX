@@ -1,5 +1,5 @@
 "use client";
-import { GoogleLogin } from "./google";
+
 import { useEffect, useState } from "react";
 import {
 	Activity,
@@ -68,37 +68,23 @@ import {
 	type Snap,
 	type Delta,
 } from "../../../packages/contracts/live";
-type WalletData = {
-	balance: string;
-	positions: { market: string; outcome: string; qty: number }[];
-	orders: {
-		id: string;
-		status: string;
-		outcome: string;
-		price: number;
-		qty: number;
-		filled: number;
-	}[];
-};
+import {
+	Account,
+	TraderViews,
+	type WalletData,
+	type Stats,
+	type Entry,
+	type User,
+} from "./trader";
 const blank: Snap = { id: "", seq: 0, trades: [], book: [] };
 export default function Home() {
 	const [markets, setMarkets] = useState<Market[]>([]),
 		[id, select] = useState(""),
 		[data, set] = useState(blank);
-	const [user, login] = useState<{
-			token: string;
-			email: string;
-			role: string;
-		}>(),
+	const [user, login] = useState<User>(),
 		[wallet, account] = useState<WalletData>(),
-		[ledger, history] = useState<
-			{ tx: string; reason: string; amount: string }[]
-		>([]);
-	const [stats, statsSet] = useState<{
-		top: { user: string; total: number }[];
-		me?: { realized: number; unrealized: number };
-		watches: { market: string; title: string; target: number; price: number }[];
-	}>();
+		[ledger, history] = useState<Entry[]>([]),
+		[stats, statsSet] = useState<Stats>();
 	const [brief, setBrief] = useState<{
 		id: string;
 		summary: string;
@@ -805,60 +791,15 @@ export default function Home() {
 						)}
 					</>
 				) : !user ? (
-					<article className="compact">
-						<h2>Join PulseX</h2>
-						<GoogleLogin
-							accept={(credential) =>
-								run(async () => {
-									login(await api("/auth/google", { credential }));
-									show("Markets");
-								})
-							}
-						/>
-						<p>Start with 10,000 virtual credits.</p>
-						<form
-							onSubmit={(e) => {
-								e.preventDefault();
-								const values = Object.fromEntries(
-									new FormData(e.currentTarget),
-								);
-								const action = (e.nativeEvent as SubmitEvent).submitter?.id;
-								run(async () => {
-									login(await api("/auth/" + action, values));
-									show("Markets");
-								});
-							}}
-						>
-							{field("email")}
-							{field("password")}
-							<small>Use at least 10 characters</small>
-							<button type="submit" id="register" className="primary">
-								Create account
-							</button>
-							<button type="submit" id="login">
-								Sign in
-							</button>
-						</form>
-					</article>
-				) : page === "Leaderboard" ? (
-					<article>
-						<h3>Profit and loss · credits</h3>
-						{stats?.top.map((r) => (
-							<div className="row" key={r.user}>
-								{r.user}
-								<b>{r.total}</b>
-							</div>
-						))}
-					</article>
-				) : page === "History" ? (
-					<article>
-						{ledger.map((l) => (
-							<div key={l.tx} className="row">
-								{l.reason}
-								<b>{l.amount} cr</b>
-							</div>
-						))}
-					</article>
+					<Account
+						busy={busy}
+						authenticate={(action, body) =>
+							run(async () => {
+								login(await api("/auth/" + action, body));
+								show("Markets");
+							})
+						}
+					/>
 				) : page === "Admin" ? (
 					<article>
 						<button
@@ -998,56 +939,21 @@ export default function Home() {
 						))}
 					</article>
 				) : (
-					<article>
-						<h2>{user.email}</h2>
-						<button
-							type="button"
-							onClick={() =>
-								run(async () => {
-									await api("/auth/logout", {});
-									location.reload();
-								})
-							}
-						>
-							Sign out
-						</button>
-						<p>
-							Realized {stats?.me?.realized.toFixed(2) ?? 0} · Unrealized{" "}
-							{stats?.me?.unrealized.toFixed(2) ?? 0}
-						</p>
-						{stats?.watches.map((w) => (
-							<p key={w.market}>
-								{w.title} · target {w.target}
-							</p>
-						))}
-						<h3>Positions</h3>
-						{wallet?.positions.map((p) => (
-							<div className="row" key={p.market + p.outcome}>
-								{markets.find((m) => m.id === p.market)?.title}
-								<b>
-									{p.qty} {p.outcome}
-								</b>
-							</div>
-						))}
-						<h3>Orders</h3>
-						{wallet?.orders.map((o) => (
-							<div key={o.id} className="row">
-								{o.outcome} @ {o.price} · {o.filled}/{o.qty} · {o.status}
-								{o.status === "open" && (
-									<button
-										type="button"
-										onClick={() =>
-											run(async () => {
-												await api("/orders/" + o.id, undefined, "DELETE");
-											})
-										}
-									>
-										Cancel
-									</button>
-								)}
-							</div>
-						))}
-					</article>
+					<TraderViews
+						{...{ page, wallet, ledger, stats, busy, markets, user, navigate }}
+						signOut={() =>
+							run(async () => {
+								await api("/auth/logout", {});
+								location.reload();
+							})
+						}
+						cancel={(id) =>
+							run(async () => {
+								await api("/orders/" + id, undefined, "DELETE");
+								tell("Cancellation requested");
+							})
+						}
+					/>
 				)}
 			</main>
 		</>
