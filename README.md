@@ -1,5 +1,7 @@
 # PulseX
 
+[Market insights research and checklist](docs/market-insights.md)
+
 [Forecast journal research and checklist](docs/forecast-journal.md)
 
 [Trader tools research and checklist](docs/trader-tools.md)
