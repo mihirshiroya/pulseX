@@ -14,10 +14,10 @@ PulseX uses simulated credits. This release keeps order submission, settlement a
 - [x] Sort by closing time or title and reset empty results.
 
 ## Order preparation
-- [ ] Show YES spread and midpoint with missing-side handling.
-- [ ] Select a book level to set the ticket limit for YES or NO.
-- [ ] Preview executable depth and weighted price at the limit, including FOK.
-- [ ] Show buy upside, downside and void payout at the limit.
+- [x] Show YES spread and midpoint with missing-side handling.
+- [x] Select a book level to set the ticket limit for YES or NO.
+- [x] Preview executable depth and weighted price at the limit, including FOK.
+- [x] Show buy upside, downside and void payout at the limit.
 
 ## Account review
 - [ ] Reopen markets from positions, alerts and orders. Remove alerts directly.

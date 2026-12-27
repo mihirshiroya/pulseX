@@ -521,3 +521,48 @@ form label > input,
 		gap: 8px;
 	}
 }
+.estimate {
+	display: grid;
+	gap: 7px;
+	padding: 12px 14px;
+	background: var(--inset);
+	border: 1px solid var(--line);
+	border-radius: var(--control);
+	font-size: 13px;
+}
+.estimate small,
+.bookQuote + small {
+	color: var(--dim);
+	font-size: 12px;
+}
+.estimate summary,
+.bookQuote {
+	color: var(--accent);
+}
+.estimate details .between {
+	margin-top: 6px;
+}
+.bookQuote {
+	margin-bottom: 2px;
+	font-size: 13px;
+}
+.bookQuote + small {
+	display: block;
+	margin-bottom: 14px;
+}
+.book button.level {
+	width: 100%;
+	background: transparent;
+	border: 0;
+	border-top: 1px solid var(--line);
+	border-radius: 0;
+	padding: 11px 2px;
+	color: var(--dim);
+	font-weight: 500;
+}
+.book button.level:hover,
+.book button.level:focus-visible {
+	background: var(--raised);
+	color: var(--ink);
+	outline-offset: -2px;
+}

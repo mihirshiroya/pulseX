@@ -174,3 +174,57 @@ test("discovery combines persistent bookmarks, sorting, search and reset", async
 		320,
 	);
 });
+
+test("trade preview converts book clicks, time in force and payoff without placing orders", async ({
+	page,
+}) => {
+	test.setTimeout(60000);
+	const id = crypto.randomUUID();
+	await page.route(origin + "/markets", (r) =>
+		r.fulfill({
+			json: [
+				{
+					id,
+					status: "active",
+					title: "Cup preview",
+					closes: "2030-01-01T00:00:00Z",
+					rule: "Test",
+				},
+			],
+		}),
+	);
+	await page.route(origin + "/markets/" + id + "/snapshot", (r) =>
+		r.fulfill({
+			json: {
+				id,
+				seq: 10,
+				trades: [],
+				book: [
+					{ price: 45, bid: true, qty: 2 },
+					{ price: 51, bid: false, qty: 3 },
+				],
+			},
+		}),
+	);
+	await page.goto(origin);
+	await expect(page.getByText("YES spread 6 cr · Midpoint 48 cr")).toBeVisible({
+		timeout: 15000,
+	});
+	await page.getByRole("button", { name: "NO", exact: true }).click();
+	await page
+		.getByRole("button", { name: "Set NO limit to 55 credits" })
+		.click();
+	await expect(page.getByLabel("Limit price", { exact: true })).toHaveValue(
+		"55",
+	);
+	await page.getByLabel("Shares", { exact: true }).fill("4");
+	await expect(page.getByText("2/4 @ 55.00 cr")).toBeVisible();
+	await page.getByLabel("Time in force").selectOption("FOK");
+	await expect(
+		page.getByText("Insufficient depth for fill or kill"),
+	).toBeVisible();
+	await page.getByText("Outcome preview").click();
+	await expect(page.getByText("+180 cr")).toBeVisible();
+	await page.getByRole("button", { name: "Sell", exact: true }).click();
+	await expect(page.getByText("Outcome preview")).toHaveCount(0);
+});

@@ -53,6 +53,7 @@ function date(value: string, year = false) {
 		...(year ? { year: "numeric" } : {}),
 	});
 }
+import { estimate, prices, contractPrice } from "./quote";
 import { io } from "socket.io-client";
 import { Admin, type Market } from "./admin";
 import {
@@ -294,6 +295,10 @@ export default function Home() {
 				.reverse()
 				.map((c) => ({ price: c.close, at: c.minute }))
 		: data.trades.slice().reverse();
+	const [tif, chooseTif] = useState("GTC");
+	const book = data.id === id ? data.book : [];
+	const quote = prices(book);
+	const preview = estimate(book, action, side, price, qty, tif);
 	const last = data.trades[0]?.price;
 	async function run(fn: () => Promise<void>) {
 		if (busy) return;
@@ -777,7 +782,11 @@ export default function Home() {
 										</div>
 										<label className="duration">
 											Time in force
-											<select name="tif">
+											<select
+												name="tif"
+												value={tif}
+												onChange={(e) => chooseTif(e.target.value)}
+											>
 												<option value="GTC">Good till cancelled</option>
 												<option value="IOC">Immediate or cancel</option>
 												<option value="FOK">Fill or kill</option>
@@ -786,6 +795,55 @@ export default function Home() {
 										<div className="between value">
 											Order value<b>{(price * qty).toLocaleString()} cr</b>
 										</div>
+										{price > 0 &&
+											price <= 99 &&
+											Number.isInteger(price) &&
+											qty > 0 &&
+											qty <= 1000 &&
+											Number.isInteger(qty) && (
+												<div className="estimate">
+													<div className="between">
+														<span>Estimated fill</span>
+														<b>
+															{preview.fill}/{qty}
+															{preview.average !== null
+																? " @ " + preview.average.toFixed(2) + " cr"
+																: ""}
+														</b>
+													</div>
+													{preview.fill < qty && (
+														<small>
+															{tif === "FOK"
+																? "Insufficient depth for fill or kill"
+																: qty -
+																	preview.fill +
+																	(tif === "IOC"
+																		? " would cancel"
+																		: " could rest in the book")}
+														</small>
+													)}
+													{action === "BUY" && (
+														<details>
+															<summary>Outcome preview</summary>
+															<small>Full fill at your limit</small>
+															<div className="between">
+																Win · net gain
+																<b className="yes">+{(100 - price) * qty} cr</b>
+															</div>
+															<div className="between">
+																Loss · at risk
+																<b className="no">{price * qty} cr</b>
+															</div>
+															<div className="between">
+																Void · payout<b>{50 * qty} cr</b>
+															</div>
+														</details>
+													)}
+													<small>
+														Live depth includes your orders. Fills may change.
+													</small>
+												</div>
+											)}
 										<button
 											type="submit"
 											className="primary"
@@ -805,29 +863,52 @@ export default function Home() {
 										<h3>
 											<Layers size={18} /> Order book
 										</h3>
+										<p className="bookQuote">
+											{quote
+												? "YES spread " +
+													quote.spread +
+													" cr · Midpoint " +
+													quote.mid +
+													" cr"
+												: "Waiting for both bids and asks"}
+										</p>
+										<small>Pick a YES level to set your {side} limit.</small>
 										<div className="split book">
 											{[true, false].map((bid) => (
 												<div className="scroll" key={String(bid)}>
 													<strong className={bid ? "yes" : "no"}>
 														{bid ? "Bids" : "Asks"}
 													</strong>
-													{!data.book.some((r) => r.bid === bid) && (
-														<p>No orders</p>
-													)}
-													{data.book
+													{!book.some((r) => r.bid === bid) && <p>No orders</p>}
+													{book
 														.filter((r) => r.bid === bid)
 														.sort((a, b) =>
 															bid ? b.price - a.price : a.price - b.price,
 														)
 														.map((r) => (
-															<div className="row" key={r.price}>
+															<button
+																type="button"
+																className="row level"
+																key={r.price}
+																aria-label={
+																	"Set " +
+																	side +
+																	" limit to " +
+																	contractPrice(r.price, side) +
+																	" credits"
+																}
+																onClick={() => {
+																	limit(contractPrice(r.price, side));
+																	document.getElementById("step-99")?.focus();
+																}}
+															>
 																<span className={bid ? "yes" : "no"}>
 																	{r.price} cr
 																</span>
 																<span>
 																	{r.qty} {r.qty === 1 ? "share" : "shares"}
 																</span>
-															</div>
+															</button>
 														))}
 												</div>
 											))}
