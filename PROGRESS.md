@@ -6,10 +6,10 @@ Reconciled against origin/main at 8d7dccc. No earlier progress file existed ther
 
 | Step | Evidence and scope |
 |---|---|
-| 1 | pnpm lock, Compose, Turbo and CI workflow present. Local checks pass. Hosted CI status unverified. |
+| 1 | pnpm lock, Compose, Turbo and CI workflow present. Local checks pass. GitHub Actions confirmed for a09864e. Check the latest SHA after every push. |
 | 2 | Matching examples and fast-check invariants. 100,000 seeded orders measured 0.0211 ms p99 on Node 24.22.3. |
 | 3 | Immutable double-entry ledger, rollback checks and 100-way reservation tests. SQL migrations are authoritative. Prisma mapping is partial. |
-| 4 | Rotation, Google subject binding, roles and lifecycle tests. Google provider mocked. Review draft management and closing. |
+| 4 | Rotation, Google subject binding, roles and lifecycle tests. Google provider mocked. Draft edit and deletion, scheduler races and ordered closing are covered by tests. |
 | 5–7 | Intake, command batches, replay, close, settlement, escrow and idempotent payouts tested. Engine checkpoints every batch with a durable event outbox. Review process-kill recovery. |
 | 8–10 | Gateway reconnect, gap handling, two-browser fill, candles, P&L and ranking rebuild tested at different checkpoints. Recheck the current browser path, live feed and delivery timing. |
 | 11 | Isolation Forest spike test. Cited summary fallback and provider contract tested with mocks. Check linked-account alerts. |

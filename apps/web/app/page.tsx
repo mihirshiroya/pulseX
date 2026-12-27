@@ -16,6 +16,9 @@ type Market = {
 	id: string;
 	title: string;
 	rule: string;
+	outcome?: string;
+	evidence?: string;
+	drained: boolean;
 	status: string;
 	closes: string;
 };
@@ -61,6 +64,7 @@ export default function Home() {
 		sources: string[];
 		mode: string;
 	}>();
+	const [draft, edit] = useState<Market>();
 	const [report, display] = useState("");
 	const [page, show] = useState("Markets"),
 		[msg, tell] = useState(""),
@@ -340,6 +344,11 @@ export default function Home() {
 											)}
 										</svg>
 										<p>{market.rule}</p>
+										{market.outcome && (
+											<p>
+												Outcome {market.outcome} · {market.evidence}
+											</p>
+										)}
 										<button
 											type="button"
 											onClick={() =>
@@ -584,29 +593,76 @@ export default function Home() {
 						</button>
 						<pre style={{ overflow: "auto" }}>{report}</pre>
 						<form
+							key={draft?.id || "new"}
 							onSubmit={(e) => {
 								e.preventDefault();
 								const f = Object.fromEntries(new FormData(e.currentTarget));
 								run(async () => {
-									await api("/admin/markets", f);
+									await api(
+										draft
+											? "/admin/markets/" + draft.id + "/edit"
+											: "/admin/markets",
+										{
+											...f,
+											closes: new Date(String(f.closes) + "Z").toISOString(),
+										},
+									);
+									edit(undefined);
 									await refresh();
 								});
 							}}
 						>
-							{field("title")}
-							{field("rule")}
-							{field("closes")}
-							<button type="submit">Create draft</button>
+							<label>
+								Question
+								<input required name="title" defaultValue={draft?.title} />
+							</label>
+							<label>
+								Resolution rule
+								<input required name="rule" defaultValue={draft?.rule} />
+							</label>
+							<label>
+								Close time (UTC)
+								<input
+									required
+									type="datetime-local"
+									name="closes"
+									defaultValue={draft?.closes.slice(0, 16)}
+								/>
+							</label>
+							<button type="submit">
+								{draft ? "Save draft" : "Create draft"}
+							</button>
+							{draft && (
+								<button type="button" onClick={() => edit(undefined)}>
+									Cancel edit
+								</button>
+							)}
 						</form>
 						{markets.map((m) => (
 							<div className="row" key={m.id}>
 								{m.title} · {m.status}
-								{["publish", "pause", "close", "resolve"].map((a) => (
+								{(m.status === "draft"
+									? ["edit", "delete", "publish"]
+									: m.status === "active"
+										? ["pause", "close"]
+										: m.status === "paused"
+											? ["publish", "close"]
+											: m.status === "closed" && m.drained
+												? ["resolve"]
+												: []
+								).map((a) => (
 									<button
 										type="button"
 										key={a}
 										onClick={() =>
 											run(async () => {
+												if (a === "edit") {
+													edit(m);
+													return;
+												}
+												if (a === "delete" && !confirm("Delete this draft?"))
+													return;
+												if (draft?.id === m.id) edit(undefined);
 												await api(
 													"/admin/markets/" + m.id + "/" + a,
 													a === "resolve"

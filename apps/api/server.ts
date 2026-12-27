@@ -191,7 +191,14 @@ export async function create(verify = verifyGoogle) {
 			const { id, action } = req.params as Record<string, string>;
 			const result = await tx(async (c) => {
 				let row: Record<string, unknown> | undefined;
-				if (action === "resolve")
+				if (action === "delete") {
+					row = (
+						await c.query(
+							"delete from markets where id=$1 and status='draft' returning *",
+							[id],
+						)
+					).rows[0];
+				} else if (action === "resolve")
 					row = await resolve(c, id, req.body.outcome, req.body.evidence);
 				else if (!id || action === "edit") {
 					const m = market.parse(req.body);
@@ -224,7 +231,9 @@ export async function create(verify = verifyGoogle) {
 					[
 						row.id,
 						action === "close" ? "order.commands" : "market.events",
-						action === "close" ? { type: "CloseMarket" } : row,
+						action === "close"
+							? { type: "CloseMarket" }
+							: { ...row, action: action || "create" },
 					],
 				);
 				await c.query(

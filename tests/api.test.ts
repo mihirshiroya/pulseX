@@ -38,8 +38,18 @@ test("rotation, role and lifecycle", async (t) => {
 		})
 	).json();
 	const path = "/admin/markets/" + market.id;
+	assert.equal(
+		(await post(path + "/edit", { ...market, title: "Changed" })).status,
+		200,
+	);
+	const second = await (await post("/admin/markets", market)).json();
+	assert.equal(
+		(await post("/admin/markets/" + second.id + "/delete")).status,
+		200,
+	);
 	assert.equal((await post(path + "/pause")).status, 400);
 	assert.equal((await post(path + "/publish")).status, 200);
+	assert.equal((await post(path + "/delete")).status, 400);
 	assert.equal((await post(path + "/pause")).status, 200);
 });
 test("Google identity binds verified subject and logout invalidates refresh", async (t) => {
@@ -75,4 +85,27 @@ test("Google identity binds verified subject and logout invalidates refresh", as
 	const cookie = user.headers.get("set-cookie")?.split(";")[0];
 	assert.equal((await post("logout", "", cookie)).status, 200);
 	assert.equal((await post("refresh", "", cookie)).status, 400);
+});
+import { closeExpired } from "../apps/worker/expiry";
+test("expiry queues one close marker even with concurrent schedulers", async () => {
+	const { id } = (
+		await pool.query(
+			"insert into markets(title,rule,closes,status) values('due','test',now(),'paused') returning id",
+		)
+	).rows[0];
+	await Promise.all([closeExpired(), closeExpired()]);
+	assert.equal(
+		(
+			await pool.query(
+				"select * from outbox where market=$1 and payload->>'type'='CloseMarket'",
+				[id],
+			)
+		).rowCount,
+		1,
+	);
+	assert.equal(
+		(await pool.query("select status from markets where id=$1", [id])).rows[0]
+			.status,
+		"closed",
+	);
 });

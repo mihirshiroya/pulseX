@@ -1,3 +1,4 @@
+import { closeExpired } from "./expiry";
 import { setTimeout as wait } from "node:timers/promises";
 import { producer } from "../../packages/contracts/kafka";
 import { tx } from "../../packages/db";
@@ -33,6 +34,7 @@ export function relay(
 }
 async function main() {
 	const p = await producer();
+	setInterval(() => closeExpired().catch(console.error), 1000);
 	for (;;)
 		try {
 			if (!(await relay((topicMessages) => p.sendBatch({ topicMessages }))))
