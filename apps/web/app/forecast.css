@@ -96,3 +96,103 @@
 		font-size: 16px;
 	}
 }
+.journalHead,
+.journalButtons,
+.predictionLine,
+.journalEntry .between {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.journalHead p {
+	margin: 6px 0 0;
+}
+.journalButtons button {
+	font-size: 13px;
+}
+.journalFilters {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	gap: 10px;
+	margin: 22px 0 16px;
+}
+.journalFilters input,
+.journalFilters select {
+	background: var(--surface);
+}
+.journalRows h3 {
+	margin-bottom: 18px;
+}
+.journalEntry {
+	padding: 20px 0;
+	border-top: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+.journalEntry:last-child {
+	padding-bottom: 0;
+}
+.openPrediction {
+	font: 600 20px var(--display);
+	border: 0;
+	background: none;
+	justify-content: flex-start;
+	text-align: left;
+	padding: 8px 0 10px;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.openPrediction:hover,
+.openPrediction svg,
+.predictionLine strong {
+	color: var(--accent);
+}
+.predictionLine {
+	gap: 12px;
+	margin-bottom: 7px;
+}
+.predictionLine strong {
+	font: 600 19px var(--display);
+}
+.journalNote {
+	margin: 9px 0;
+}
+.journal .empty {
+	text-align: center;
+	padding: 42px 20px;
+}
+.journal .empty p {
+	max-width: 430px;
+}
+@media (min-width: 901px) and (max-width: 1130px) {
+	nav {
+		gap: 13px;
+	}
+	nav button {
+		gap: 5px;
+		font-size: 13px;
+	}
+}
+@media (max-width: 700px) {
+	.journalFilters {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 8px;
+	}
+	.journalFilters input {
+		grid-column: 1 / -1;
+		font-size: 16px;
+	}
+	.journalFilters select {
+		font-size: 13px;
+		padding: 10px 6px;
+	}
+	.openPrediction {
+		font-size: 18px;
+	}
+	.journalHead p {
+		font-size: 12px;
+	}
+	.journalEntry .between {
+		gap: 6px;
+	}
+}

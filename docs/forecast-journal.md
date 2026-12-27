@@ -17,10 +17,10 @@ PulseX already tracks trading returns. The journal answers a different question.
 
 ## 51 · Review across markets
 
-- [ ] Add a Journal view with one current forecast per market, revision count and outcome.
-- [ ] Search by question or latest note and filter by open, waiting, scored or void.
-- [ ] Sort by recent update, deadline or absolute difference from the saved quote.
-- [ ] Reopen the correct market for review and export the filtered journal as a spreadsheet-safe CSV.
+- [x] Add a Journal view with one current forecast per market, revision count and outcome.
+- [x] Search by question or latest note and filter by open, waiting, scored or void.
+- [x] Sort by recent update, deadline or absolute difference from the saved quote.
+- [x] Reopen the correct market for review and export the filtered journal as a spreadsheet-safe CSV.
 
 ## 52 · Measure accuracy
 

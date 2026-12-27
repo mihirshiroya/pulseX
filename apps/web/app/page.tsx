@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
 	Activity,
+	NotebookPen,
 	Bookmark,
 	ArrowUpRight,
 	Wallet,
@@ -29,11 +30,13 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
+import { Journal } from "./journal";
 import { Forecast } from "./forecast";
 import { PriceChart } from "./chart";
 const icons: Record<string, LucideIcon> = {
 	Markets: ChartCandlestick,
 	Portfolio: BriefcaseBusiness,
+	Journal: NotebookPen,
 	History,
 	Leaderboard: Trophy,
 	Admin: ShieldCheck,
@@ -136,7 +139,26 @@ export default function Home() {
 	const [watch, watching] = useState(false),
 		[action, setAction] = useState("BUY"),
 		[busy, setBusy] = useState(false);
+	const [review, setReview] = useState("");
+	function openMarket(key: string, reviewForecast = false) {
+		const target = markets.find((m) => m.id === key);
+		if (!target) {
+			tell("This market is unavailable.");
+			return;
+		}
+		showSaved(false);
+		changeSort("");
+		statusFilter(target.status);
+		search(target.title);
+		select(key);
+		more(12);
+		navigate("Markets");
+
+		if (reviewForecast) setReview(key);
+	}
 	function navigate(next: string) {
+		setReview("");
+
 		show(!user && next !== "Markets" ? "Account" : next);
 		tell("");
 		window.scrollTo(0, 0);
@@ -341,6 +363,7 @@ export default function Home() {
 						{[
 							"Markets",
 							"Portfolio",
+							"Journal",
 							"History",
 							"Leaderboard",
 							...(user?.role === "admin" ? ["Admin"] : []),
@@ -683,6 +706,7 @@ export default function Home() {
 										</div>
 									</div>
 									<Forecast
+										initialOpen={review === id}
 										key={market.id}
 										market={market}
 										last={data.id === id ? last : undefined}
@@ -957,24 +981,18 @@ export default function Home() {
 							})
 						}
 					/>
+				) : page === "Journal" ? (
+					<Journal
+						api={api}
+						token={user.token}
+						openMarket={(id) => openMarket(id, true)}
+						explore={() => navigate("Markets")}
+					/>
 				) : page === "Admin" ? (
 					<Admin {...{ markets, api, run, busy, refresh, tell }} />
 				) : (
 					<TraderViews
-						openMarket={(key) => {
-							const target = markets.find((m) => m.id === key);
-							if (!target) {
-								tell("This market is unavailable.");
-								return;
-							}
-							showSaved(false);
-							changeSort("");
-							statusFilter(target.status);
-							search(target.title);
-							select(key);
-							more(12);
-							navigate("Markets");
-						}}
+						openMarket={openMarket}
 						removeAlert={(key) =>
 							run(async () => {
 								await api("/me/watch", { market: key, target: null });

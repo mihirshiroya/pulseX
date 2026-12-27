@@ -313,6 +313,23 @@ test("private forecast saves revisions without orders and survives reload", asyn
 		await open();
 		await expect(page.getByLabel("YES probability (%)")).toHaveValue("80");
 		await expect(page.locator(".revision").last()).toContainText("Early signs");
+		await click("Journal");
+		await expect(page.getByText("2 revisions")).toBeVisible();
+		await page.getByLabel("Forecast stage").selectOption("Waiting");
+		await expect(page.getByText("No matching forecasts")).toBeVisible();
+		await click("Clear filters");
+		await page.getByLabel("Search forecasts").fill("report");
+		await page.getByLabel("Sort forecasts").selectOption("gap");
+		const file = page.waitForEvent("download");
+		await click("Export forecasts (1)");
+		const csv = await readFile(await (await file).path(), "utf8");
+		expect(csv).toContain('2,80,,"Another report"');
+		expect(csv).not.toContain("Early signs");
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBe(390);
+		await click(title);
+		await expect(page.locator(".revision")).toHaveCount(2);
 		expect(
 			(await pool.query("select id from orders where market=$1", [id]))
 				.rowCount,

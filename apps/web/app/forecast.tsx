@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { NotebookPen, ChevronDown, LockKeyhole } from "lucide-react";
 import type { Market } from "./admin";
 
@@ -29,13 +29,20 @@ type Props = {
 	api: ForecastApi;
 	last?: number;
 	signIn?: () => void;
+	initialOpen?: boolean;
 };
-export function Forecast({ signIn, ...props }: Props) {
-	const [open, setOpen] = useState(false);
+export function Forecast({ signIn, initialOpen = false, ...props }: Props) {
+	const [open, setOpen] = useState(initialOpen);
+	const control = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (initialOpen) control.current?.focus();
+	}, [initialOpen]);
+
 	return (
 		<section className="forecast">
 			<button
 				type="button"
+				ref={control}
 				className="forecastToggle"
 				aria-expanded={open}
 				onClick={signIn ?? (() => setOpen(!open))}
