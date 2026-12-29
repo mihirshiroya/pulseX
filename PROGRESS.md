@@ -2,6 +2,12 @@
 
 Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
+## Market screener
+
+The [competitor research and 15-item checklist](docs/market-screener.md) cover market rankings, outcome and volume filters, comparisons, private saved criteria, CSV and calendar reminders. Open **Markets → Screener** to try it. Migration 015 adds a table for private screens. Apply it with `pnpm migrate` before starting the API.
+
+All 43 Node tests and 13 Chromium scenarios passed locally, including a production Next.js build on loopback. The first CI checks exposed a test fixture type mismatch and an ambiguous Playwright market button selector. The final test uses the exact market title. Additional checks covered two-account isolation, simultaneous saves at the account limit, browser refresh and file downloads. An independent iCalendar parser recognized the three simulated deadlines and their one-hour reminders. No external calendar was connected. The full-scale figures below predate this release and do not measure the screener endpoint.
+
 ## Portfolio scenarios
 
 All 12 items in the [research and checklist](docs/portfolio-scenarios.md) are implemented. Signed-in users can compare gross settlement payouts, review concentration and export filtered rows. The calculations run in the browser on the existing portfolio data. No migration or new API requests are needed. Scenario choices disappear when leaving the view.

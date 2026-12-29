@@ -144,7 +144,7 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 			"1",
 		]);
 		await trader.getByRole("button", { name: "1h", exact: true }).click();
-		await scanned.getByRole("button", { name: title }).click();
+		await scanned.getByRole("button", { name: title, exact: true }).click();
 		await expect(trader.getByRole("heading", { name: title })).toBeVisible();
 		await trader.getByRole("button", { name: "Insights", exact: true }).click();
 		await trader.getByLabel("Primary market").selectOption(id);
@@ -974,4 +974,43 @@ test("screener saves, restores and deletes private criteria after reload", async
 		page.getByText("Screen deleted.", { exact: true }),
 	).toBeVisible();
 	await expect(page.locator(".storedScan")).toHaveCount(0);
+});
+
+test("screener downloads sorted filtered NO prices and closing reminders", async ({
+	page,
+}) => {
+	test.setTimeout(80000);
+	const { click, asOf } = await mockScan(page);
+	await page.clock.setFixedTime(new Date(asOf));
+	await page.goto(origin);
+	await click("Screener");
+	await click("NO");
+	await page.getByLabel("Rank by").selectOption("Lowest price");
+	await page.getByLabel("Price move").selectOption("Falling");
+	const save = async (label: string) => {
+		const ready = page.waitForEvent("download");
+		await click(label);
+		const file = await ready;
+		return readFile(await file.path(), "utf8");
+	};
+	const lines = (await save("Export CSV")).trim().split("\r\n");
+	expect(lines).toHaveLength(3);
+	expect(lines[1]).toContain('"Harbor election"');
+	expect(lines[1]).toContain(",24h,NO,50,40,-10,35,70,90,3");
+	expect(lines[2]).toContain('"Lunar launch"');
+	await page.getByLabel("Reminder").selectOption("60");
+	const calendar = await save("Calendar (.ics)");
+	expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+	expect(calendar.match(/TRIGGER:-PT60M/g)).toHaveLength(2);
+	expect(calendar).not.toContain("Atlas cup");
+	await expect(
+		page.getByText(/Calendar file includes 2 deadlines and 2 reminders/),
+	).toBeVisible();
+	await page.getByPlaceholder("Find a market").fill("missing");
+	await expect(
+		page.getByRole("button", { name: "Export CSV", exact: true }),
+	).toBeDisabled();
+	await expect(
+		page.getByRole("button", { name: "Calendar (.ics)" }),
+	).toBeDisabled();
 });

@@ -198,3 +198,45 @@ test("private screens validate criteria, enforce ownership and serialize concurr
 	assert.equal((await remove(a)).status, 404);
 	assert.equal((await save("High volume")).status, 201);
 });
+
+import { resultsCSV, deadlinesICS } from "../apps/web/app/screener/export";
+test("exports neutralize spreadsheet text and calendar markup, fold Unicode and skip elapsed events and reminders", () => {
+	const title = '=HYPERLINK("a"),test; 🪐'.repeat(5) + "\r\nBEGIN:VALARM";
+	const row = {
+		id: "a",
+		title,
+		closes: "2030-01-01T12:30:00.000Z",
+		last: null,
+		open: null,
+		high: null,
+		low: null,
+		trend: [],
+		volume: 0,
+		trades: 0,
+	};
+	const now = new Date("2030-01-01T12:00:00Z");
+	const text = resultsCSV([row], now.toISOString(), defaults);
+	assert.ok(text.includes(`"'=HYPERLINK(""a"")`));
+	assert.ok(text.endsWith(",24h,YES,,,,,,0,0\r\n"));
+	const calendar = deadlinesICS(
+		[
+			row,
+			{ ...row, id: "b", closes: "2030-01-01T14:00:00Z" },
+			{ ...row, id: "c", closes: now.toISOString() },
+		],
+		now,
+		60,
+	);
+	assert.equal(calendar.events, 2);
+	assert.equal(calendar.alarms, 1);
+	assert.equal(calendar.file.match(/^BEGIN:VALARM/gm)?.length, 1);
+	assert.ok(
+		calendar.file.split("\r\n").every((line) => Buffer.byteLength(line) <= 75),
+	);
+	const unfolded = calendar.file.replaceAll("\r\n ", "");
+	assert.ok(unfolded.includes("\\,test\\; 🪐"));
+	assert.ok(unfolded.includes("\\nBEGIN:VALARM"));
+	assert.ok(unfolded.includes("DTSTART:20300101T123000Z"));
+	assert.ok(unfolded.includes("TRIGGER:-PT60M"));
+	assert.equal(deadlinesICS([row], now, 0).alarms, 0);
+});

@@ -31,10 +31,25 @@ Market tiles answer what is open. Insights explains a selected market. The scree
 
 ## 67 · Take results with you
 
-- [ ] Export filtered, sorted outcome data as safe spreadsheet CSV.
-- [ ] Download closing deadlines as UTC calendar events.
-- [ ] Choose optional advance reminders and exclude elapsed deadlines.
+- [x] Export filtered, sorted outcome data as safe spreadsheet CSV.
+- [x] Download closing deadlines as UTC calendar events.
+- [x] Choose optional advance reminders and exclude elapsed deadlines.
 
 ## Verification
 
 Use isolated database schemas to check exclusions, ordering, accounts and missing data. Test real fills through the browser and controlled multi-market examples for filters, persistence, downloads and comparison. Check phone and desktop layouts. Preserve private launch gates, simulated credits and order behavior.
+
+## How to use the screener
+
+Open **Markets → Screener**. Choose a time window and YES or NO. The summary covers all open markets. The list and both downloads follow your filters. **Clear filters** preserves the chosen side and time window.
+
+- The screener requests `GET /markets/discovery/screen?range=24h` on demand. Supported windows are `1h`, `24h` and `7d`. Requests are limited to 30 per minute per IP. Refresh for an updated snapshot.
+- Only active markets with a future closing time qualify. Each window excludes its start and includes its end. Each execution counts once toward volume regardless of the selected side. The line shows the last trade of each of 24 equal intervals, with gaps where there were no trades.
+- Change is the last price minus the first price inside the window in percentage points. One trade gives zero change. No trades gives a missing price, which sorts last under price and movement rankings. Narrowing the price band excludes missing prices. The NO price is 100 minus the YES price.
+- Select **Compare** on one to three rows. **Open Insights** keeps their order, side and window, then requests a fresh snapshot ending at the server clock. Prices can move between snapshots.
+- Sign in to use **My screens**. Each account can save up to 20 unique names of at most 48 characters. A saved screen stores criteria only. Applying it clears the comparison list. The **Saved only** filter reads the bookmarks on the current browser.
+- Both files include matching markets beyond the first page. CSV includes the snapshot time. Calendar events use UTC and omit elapsed deadlines. Reminders are off by default. Options are 15 minutes, one hour and one day before closing. Reminders whose trigger time has passed are skipped. Import the file into a calendar that supports display alarms. It is a static export and does not receive schedule changes.
+
+## Operations
+
+Run `pnpm migrate` before starting the updated API. Migration 015 creates the saved screens table and enforces case-insensitive name uniqueness per user. The API scopes `GET /me/screens`, `POST /me/screens` and `DELETE /me/screens/:id` to the authenticated owner. No outside service receives screen criteria or calendar data.

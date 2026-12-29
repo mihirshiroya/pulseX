@@ -1,3 +1,4 @@
+import { Exports } from "./exports";
 import { screen, movement } from "./model";
 import { Saved } from "./saved";
 import { Filters } from "./filters";
@@ -315,7 +316,10 @@ export function Screener({
 						</div>
 					)}
 					<article className="scanResults">
-						<h3>Matching markets · {visible.length}</h3>
+						<div className="between scanMatches">
+							<h3>Matching markets · {visible.length}</h3>
+							<Exports rows={visible} criteria={criteria} asOf={data.asOf} />
+						</div>
 						<p>
 							Change runs from first to last trade in this window. Trends show
 							interval closes. Gaps mean no trades.
