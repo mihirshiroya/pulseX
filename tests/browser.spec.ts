@@ -664,3 +664,74 @@ test("insights replay freezes comparisons, limits exports and refreshes on exit"
 	await expect(page.locator(".quote")).toContainText("20%");
 	expect(requests).toBe(before + 1);
 });
+
+async function scenarioFixture(page: Page) {
+	const markets = ["Cup final", "Rocket launch", "Index close"].map(
+		(title, i) => ({
+			id: "s" + i,
+			title,
+			status: "active",
+			closes: "2030-01-01T00:00:00Z",
+			rule: "Example",
+		}),
+	);
+	const positions = [
+		{ market: "s0", outcome: "YES", qty: 6, reserved: 1 },
+		{ market: "s0", outcome: "NO", qty: 4, reserved: 0 },
+		{ market: "s1", outcome: "NO", qty: 3, reserved: 0 },
+		{ market: "s2", outcome: "YES", qty: 1, reserved: 0 },
+		{ market: "s2", outcome: "NO", qty: 1, reserved: 0 },
+	];
+	const fixtures: Record<string, unknown> = {
+		"/markets": markets,
+		"/auth/refresh": {
+			email: "trader@example.org",
+			role: "trader",
+			token: "test",
+		},
+		"/me/portfolio": { id: "demo", balance: 4500, positions, orders: [] },
+		"/me/ledger": [],
+		"/me/stats": { watches: [], top: [] },
+	};
+	for (const [path, json] of Object.entries(fixtures))
+		await page.route(origin + path, (r) => r.fulfill({ json }));
+	const orders: string[] = [];
+	await page.route(origin + "/orders", (r) => {
+		orders.push(r.request().method());
+		return r.abort();
+	});
+	await page.goto(origin);
+	await expect(page.getByText("4,500 cr", { exact: true }).first()).toBeVisible(
+		{ timeout: 15000 },
+	);
+	const click = (name: string) =>
+		page.getByRole("button", { name, exact: true }).click();
+	await click("Portfolio");
+	await click("Payout scenarios");
+	return { click, orders, positions };
+}
+test("portfolio scenarios compare custom outcomes and isolate copied cases without orders", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	const { click, orders } = await scenarioFixture(page);
+	const totals = page.locator(".caseGrid b");
+	await expect(totals).toHaveText(["750 cr", "1,000 cr", "+250 cr"]);
+	await expect(page.locator(".scenarioRow").first()).toContainText(
+		"Rocket launch",
+	);
+	await page.getByLabel("Case A preset").selectOption("Minimum");
+	await expect(totals).toHaveText(["500 cr", "1,000 cr", "+500 cr"]);
+	await click("Copy A to B");
+	await page.getByLabel("Case B for Cup final").selectOption("YES");
+	await expect(totals).toHaveText(["500 cr", "700 cr", "+200 cr"]);
+	await click("Swap");
+	await expect(totals).toHaveText(["700 cr", "500 cr", "-200 cr"]);
+	await page.setViewportSize({ width: 320, height: 820 });
+	await click("Reset cases");
+	await expect(totals).toHaveText(["750 cr", "1,000 cr", "+250 cr"]);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	expect(orders).toHaveLength(0);
+});

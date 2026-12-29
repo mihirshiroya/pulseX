@@ -38,3 +38,21 @@ test("all three payouts match per-share settlement and stay within range", () =>
 			assert.equal(r.weight, y === n ? 0 : 100);
 		}
 });
+import { compare, preset, pick } from "../apps/web/app/scenarios/model";
+test("scenario presets follow each side, and custom choices isolate a copied case", () => {
+	const { rows, low, high } = exposure(positions);
+	const a = preset("Minimum"),
+		b = preset("Maximum");
+	const base = compare(rows, a, b);
+	assert.deepEqual([base.totalA, base.totalB, base.delta], [low, high, 500]);
+	const changed = compare(rows, b, pick(b, "launch", "VOID"));
+	assert.deepEqual(
+		[changed.totalA, changed.totalB, changed.delta],
+		[900, 750, -150],
+	);
+	assert.equal(
+		changed.rows.reduce((n, row) => n + row.delta, 0),
+		changed.delta,
+	);
+	assert.equal(b.choices.size, 0);
+});

@@ -37,7 +37,7 @@
 	margin-top: 5px;
 	overflow-wrap: anywhere;
 }
-.scenarioRange > div:last-child b,
+.scenarioRange > :where(div:last-child) b,
 .scenarioTitle svg {
 	color: var(--accent);
 }
@@ -48,7 +48,7 @@
 			0,
 			1.6fr
 		);
-	gap: 32px;
+	gap: 14px 32px;
 	border-top: 1px solid var(--line);
 	padding: 20px 0;
 }
@@ -79,7 +79,7 @@
 	font-weight: 700;
 	overflow-wrap: anywhere;
 }
-.swingShare > div:last-child {
+.swingShare > div:where(:last-child) {
 	height: 6px;
 	border-radius: 6px;
 	background: var(--line);
@@ -125,5 +125,151 @@
 	}
 	.portfolioMode button {
 		padding: 7px 9px;
+	}
+}
+.casePanel > .between,
+.caseActions {
+	flex-wrap: wrap;
+}
+.caseActions {
+	display: flex;
+	gap: 8px;
+}
+.caseActions button {
+	font-size: 13px;
+	padding: 8px 11px;
+}
+.casePanel p {
+	font-size: 13px;
+	margin: 14px 0 0;
+}
+.caseGrid,
+.caseRow {
+	display: grid;
+	grid-template-columns: 1fr 1fr 0.7fr;
+	gap: 12px;
+	align-items: center;
+	margin-top: 18px;
+}
+.caseGrid > div {
+	border-radius: var(--control);
+	background: var(--inset);
+	padding: 16px;
+	border: 1px solid var(--line);
+}
+.caseChoice,
+.caseDelta {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 5px 10px;
+}
+.caseChoice select {
+	grid-area: 1 / 2 / 3 / 3;
+}
+.caseGrid b {
+	font: 600 24px var(--display);
+	overflow-wrap: anywhere;
+}
+.caseGrid small {
+	font-weight: 700;
+}
+.caseGrid > div:first-child small {
+	color: var(--lavender);
+}
+.caseGrid > div:nth-child(2) small {
+	color: var(--accent);
+}
+.caseGrid .caseDelta {
+	grid-template-columns: minmax(0, 1fr);
+	background: linear-gradient(125deg, #ff96bb0e, #bcaaff15);
+}
+.caseRow {
+	grid-column: 1 / -1;
+	margin: 0;
+	background: var(--inset);
+	padding: 12px 16px;
+	border-radius: var(--control);
+}
+.caseRow label,
+.caseRow > div {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	font-size: 14px;
+	color: var(--dim);
+}
+.caseRow label b {
+	color: var(--ink);
+}
+.caseRow select {
+	width: auto;
+	padding: 7px 10px;
+	font-size: 14px;
+	color: var(--ink);
+}
+.caseRow label:first-child span {
+	color: var(--lavender);
+}
+.caseRow label:nth-child(2) span {
+	color: var(--accent);
+}
+
+@media (max-width: 1050px) {
+	.caseChoice {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.caseChoice select {
+		grid-area: auto;
+		margin-top: 4px;
+	}
+	.caseGrid {
+		align-items: stretch;
+	}
+	.caseGrid .caseDelta {
+		align-content: center;
+	}
+}
+@media (max-width: 760px) {
+	.caseGrid,
+	.caseRow {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.caseGrid > .caseDelta,
+	.caseRow > div {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.caseGrid > div,
+	.caseRow {
+		padding: 11px;
+	}
+	.caseGrid b {
+		font-size: 19px;
+	}
+	.caseChoice select {
+		padding: 8px 3px;
+		font-size: 13px;
+		width: 100%;
+	}
+	.caseActions {
+		gap: 6px;
+	}
+	.caseActions button {
+		padding: 8px;
+		font-size: 12px;
+		gap: 5px;
+	}
+	.caseRow label {
+		display: grid;
+		gap: 5px;
+		overflow-wrap: anywhere;
+	}
+	.caseRow select {
+		width: 100%;
 	}
 }

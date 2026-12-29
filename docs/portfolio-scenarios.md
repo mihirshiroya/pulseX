@@ -17,10 +17,10 @@ A trader may own both sides of a market. The existing ticket describes one order
 
 ## 61 · Compare outcomes
 
-- [ ] Pick independent outcomes for two scenarios for each market.
-- [ ] Apply minimum, maximum or all-void presets across holdings.
-- [ ] Compare total payouts and differences, including per-market contributions.
-- [ ] Copy a case, swap cases and reset to the initial comparison.
+- [x] Pick independent outcomes for two scenarios for each market.
+- [x] Apply minimum, maximum or all-void presets across holdings.
+- [x] Compare total payouts and differences, including per-market contributions.
+- [x] Copy a case, swap cases and reset to the initial comparison.
 
 ## 62 · Review and export
 

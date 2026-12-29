@@ -1,6 +1,8 @@
 import { ArrowUpRight, ChartNoAxesColumn } from "lucide-react";
-import { exposure, type Positions } from "./model";
-const amount = (n: number) => n.toLocaleString("en-US") + " cr";
+import { useState } from "react";
+import { Cases, Difference, OutcomeField, amount } from "./cases";
+import { exposure, type Positions, compare, preset, pick } from "./model";
+
 export function Scenarios({
 	positions,
 	titleFor,
@@ -12,7 +14,10 @@ export function Scenarios({
 	openMarket: (id: string) => void;
 	explore: () => void;
 }) {
-	const { rows, low, high, swing } = exposure(positions);
+	const { rows: holdings, low, high, swing } = exposure(positions);
+	const [a, setA] = useState(() => preset("All void"));
+	const [b, setB] = useState(() => preset("Maximum"));
+	const { rows, totalA, totalB } = compare(holdings, a, b);
 	if (!rows.length)
 		return (
 			<article className="empty">
@@ -50,6 +55,10 @@ export function Scenarios({
 					</div>
 				</div>
 			</article>
+			<Cases
+				a={{ value: a, total: totalA, change: setA }}
+				b={{ value: b, total: totalB, change: setB }}
+			/>
 			<article className="scenarioTable">
 				<h3>Exposure by market</h3>
 				<p>
@@ -90,6 +99,26 @@ export function Scenarios({
 								</div>
 							))}
 						</dl>
+						<div className="caseRow">
+							<OutcomeField
+								label="A"
+								title={titleFor(r.id)}
+								value={r.first}
+								credits={r.valueA}
+								change={(v) => setA(pick(a, r.id, v))}
+							/>
+							<OutcomeField
+								label="B"
+								title={titleFor(r.id)}
+								value={r.second}
+								credits={r.valueB}
+								change={(v) => setB(pick(b, r.id, v))}
+							/>
+							<div>
+								<small>B − A</small>
+								<Difference delta={r.delta} />
+							</div>
+						</div>
 					</section>
 				))}
 			</article>
