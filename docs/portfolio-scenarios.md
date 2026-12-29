@@ -24,10 +24,26 @@ A trader may own both sides of a market. The existing ticket describes one order
 
 ## 62 · Review and export
 
-- [ ] Flag concentration above a user-selected percentage, including zero-swing handling.
-- [ ] Combine title search, directional filters, concentration review and sorting.
-- [ ] Export matching rows with the full outcome matrix, case choices and differences as CSV.
-- [ ] Reconcile changes in holdings with case selections, explain resets and support empty states.
+- [x] Flag concentration above a user-selected percentage, including zero-swing handling.
+- [x] Combine title search, directional filters, concentration review and sorting.
+- [x] Export matching rows with the full outcome matrix, case choices and differences as CSV.
+- [x] Reconcile changes in holdings with case selections, explain resets and support empty states.
+
+## Using the view
+
+Sign in and open **Portfolio → Payout scenarios**. The view uses the existing authenticated portfolio response and updates when it refreshes. You need at least one filled position. The numbers are gross fictional credit payouts at settlement. They exclude purchase costs, cash balances and unfilled orders. Shares reserved for sale count until they actually sell.
+
+| Example with 6 YES and 4 NO | Payout |
+|---|---:|
+| YES wins | 600 cr |
+| NO wins | 400 cr |
+| VOID | 500 cr |
+
+Here the four matched pairs contribute 400 cr regardless of the outcome. The two remaining YES shares account for the entire 200 cr swing. The portfolio range sums the minimum and maximum per market. It assumes outcomes can vary independently, so a real combination of related events might never reach an endpoint.
+
+Case A starts with all markets void. Case B starts at the maximum. Minimum and maximum presets choose VOID for balanced holdings because every payout is equal. Changing a row overrides its preset. New markets follow the chosen preset. A sale or settlement that removes a market from the refreshed portfolio also removes any override for that market. Choices stay in memory and reset on leaving the view.
+
+The default flag marks a market with more than 50% of all payout swing. The threshold is adjustable. A fully paired portfolio has no swing and no flags. Search, direction, sorting and flagged-only views change the list and export. Totals and percentages always use all holdings. The CSV includes settlement amounts and both case selections for each visible market. A negative net YES quantity means more NO shares are held.
 
 ## Verification
 

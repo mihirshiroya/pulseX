@@ -56,3 +56,36 @@ test("scenario presets follow each side, and custom choices isolate a copied cas
 	);
 	assert.equal(b.choices.size, 0);
 });
+import { initial, report, review } from "../apps/web/app/scenarios/review";
+import { reconcile } from "../apps/web/app/scenarios/model";
+test("filtering preserves global swing shares and exports the selected choices safely", () => {
+	const { rows } = compare(
+		exposure(positions).rows,
+		preset("Minimum"),
+		preset("Maximum"),
+	);
+	const names = (id: string) => (id === "launch" ? '=Launch, "X"' : "Cup");
+	const result = review(rows, names, 40, {
+		...initial,
+		query: " LAUNCH ",
+		side: "Extra NO",
+		onlyFlagged: true,
+	});
+	assert.equal(result.flagged, 1);
+	assert.equal(result.visible.length, 1);
+	assert.equal(result.visible[0].weight, 60);
+	const csv = report(result.visible, 40);
+	assert.equal(csv.trim().split("\r\n").length, 2);
+	assert.ok(csv.includes(`"'=Launch, ""X"""`));
+	assert.ok(csv.includes("60.0000,40,Yes,0,300,150,YES,0,NO,300,300"));
+	assert.equal(review(rows, names, 60, initial).flagged, 0);
+});
+test("custom selections survive quantity changes and disappear when sold or settled", () => {
+	const a = pick(pick(preset("All void"), "cup", "NO"), "launch", "YES");
+	const b = reconcile(a, new Set(["cup"]));
+	assert.equal(b.choices.size, 1);
+	const { rows } = compare(exposure(positions).rows, a, b);
+	assert.equal(rows[0].second, "VOID");
+	assert.equal(rows[1].second, "NO");
+	assert.equal(reconcile(b, new Set()).choices.size, 0);
+});

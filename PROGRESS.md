@@ -2,6 +2,12 @@
 
 Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main at 085b077 before the final browser and packaging checks. No earlier progress file existed there or in the checkout. The demo must remain private in the cloud workspace. No permission for public release, external processing of private data or publishing the cloud configuration is assumed.
 
+## Portfolio scenarios
+
+All 12 items in the [research and checklist](docs/portfolio-scenarios.md) are implemented. Signed-in users can compare gross settlement payouts, review concentration and export filtered rows. The calculations run in the browser on the existing portfolio data. No migration or new API requests are needed. Scenario choices disappear when leaving the view.
+
+The local suite passed 39 Node tests and 10 Chromium scenarios. The payout tests enumerated 441 quantity combinations. Browser checks covered a simulator fill, opposite outcomes, preset and custom cases, filtering, CSV and removal of settled holdings. Desktop and mobile captures used sample positions and simulated markets. The most recent full-scale benchmark below ran on b29124c before the Portfolio UI changes.
+
 ## Market insights
 
 All 12 items in the [research and checklist](docs/market-insights.md) are complete. The read-only view supports trade history, three-market comparison, outcome-specific CSV and interval replay. Migration 014 adds a market and timestamp index to trades. Apply it with `pnpm migrate`. The simulator remains private.

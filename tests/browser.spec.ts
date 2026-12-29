@@ -58,7 +58,21 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 			await expect(page.getByText("9,950 cr")).toBeVisible();
 			await page.getByText("Portfolio", { exact: true }).click();
 			await expect(page.getByText(/1\/1 · filled/)).toBeVisible();
-			if (page !== pages[0]) await page.close();
+			if (page !== pages[0]) {
+				await page.getByRole("button", { name: "Payout scenarios" }).click();
+				await expect(page.locator(".scenarioMatrix dd")).toHaveText([
+					"0 cr",
+					"100 cr",
+					"50 cr",
+				]);
+				await page.getByLabel("Case A for " + title).selectOption("NO");
+				await expect(page.locator(".caseGrid b")).toHaveText([
+					"100 cr",
+					"100 cr",
+					"0 cr",
+				]);
+				await page.close();
+			}
 		}
 		await expect(observer.getByText("MINT · 1")).toHaveCount(0);
 		await observer.context().setOffline(false);
@@ -70,6 +84,11 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		const trader = pages[0];
 		await trader.setViewportSize({ width: 390, height: 844 });
 		await trader.getByRole("button", { name: "Payout scenarios" }).click();
+		await expect(trader.locator(".caseGrid b")).toHaveText([
+			"50 cr",
+			"100 cr",
+			"+50 cr",
+		]);
 		await expect(trader.locator(".scenarioRange b")).toHaveText([
 			"0 cr",
 			"100 cr",
@@ -733,5 +752,47 @@ test("portfolio scenarios compare custom outcomes and isolate copied cases witho
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
 		320,
 	);
+	expect(orders).toHaveLength(0);
+});
+
+test("portfolio scenarios filter, flag, export and respond to settled holdings", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	const { click, positions, orders } = await scenarioFixture(page);
+	await page.setViewportSize({ width: 390, height: 844 });
+	const rows = page.locator(".scenarioRow");
+	await expect(rows).toHaveCount(3);
+	await expect(page.locator(".overLimit")).toHaveText("Flagged · 60%");
+	await page.getByLabel("Concentration threshold").selectOption("60");
+	await expect(page.locator(".overLimit")).toHaveCount(0);
+	await page.getByLabel("Concentration threshold").selectOption("25");
+	await click("Flagged only (2)");
+	await expect(rows).toHaveCount(2);
+	await page.getByLabel("Sort holdings").selectOption("Title");
+	await expect(rows.first()).toContainText("Cup final");
+	await page.getByLabel("Filter direction").selectOption("Extra YES");
+	await page.getByLabel("Search holdings").fill("absent");
+	await expect(
+		page.getByText("No holdings match these filters."),
+	).toBeVisible();
+	await page.getByLabel("Search holdings").fill("CUP");
+	await expect(rows).toHaveCount(1);
+	await page.getByLabel("Case A for Cup final").selectOption("NO");
+	const file = page.waitForEvent("download");
+	await click("Export CSV (1)");
+	const csv = await readFile(await (await file).path(), "utf8");
+	expect(csv.trim().split("\r\n")).toHaveLength(2);
+	expect(csv).toContain(
+		'"Cup final",6,4,1,4,2,200,40.0000,25,Yes,600,400,500,NO,400,YES,600,200',
+	);
+	await click("Clear filters");
+	await expect(rows).toHaveCount(3);
+	positions.splice(0, positions.length);
+	await expect(page.getByText("No holdings to model")).toBeVisible({
+		timeout: 20000,
+	});
+	await click("Explore markets");
+	await expect(page.getByLabel("Search markets")).toBeVisible();
 	expect(orders).toHaveLength(0);
 });

@@ -73,8 +73,8 @@ export function Cases({ a, b }: { a: Case; b: Case }) {
 				</div>
 			</div>
 			<p>
-				Presets apply to every holding. Change individual outcomes below.
-				Leaving this view clears your choices.
+				Presets follow your holdings. Individual choices last until you leave
+				this view or the holding closes. No orders are placed.
 			</p>
 		</article>
 	);

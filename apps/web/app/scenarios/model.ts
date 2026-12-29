@@ -68,3 +68,11 @@ export function compare(holdings: Holding[], a: Scenario, b: Scenario) {
 	const totalB = rows.reduce((n, r) => n + r.valueB, 0);
 	return { rows, totalA, totalB, delta: totalB - totalA };
 }
+
+export function reconcile(s: Scenario, active: Set<string>) {
+	if ([...s.choices.keys()].every((key) => active.has(key))) return s;
+	return {
+		...s,
+		choices: new Map([...s.choices].filter(([key]) => active.has(key))),
+	};
+}

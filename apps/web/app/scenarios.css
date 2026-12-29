@@ -273,3 +273,65 @@
 		width: 100%;
 	}
 }
+.limitLine,
+.limitLine label {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	font-size: 14px;
+}
+.limitLine {
+	margin-bottom: 12px;
+}
+.limitLine select {
+	width: auto;
+}
+.scenarioFilters :is(select, input, button) {
+	padding: 9px 12px;
+	font-size: 14px;
+}
+.limitLine [aria-pressed="true"] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+.reviewTools {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+	gap: 10px;
+}
+.reviewTools button,
+.overLimit {
+	color: var(--accent);
+}
+.scenarioFilters > .between {
+	margin: 10px 0 16px;
+	flex-wrap: wrap;
+}
+.scenarioFilters > .between button {
+	background: none;
+	color: var(--dim);
+	border: 0;
+	padding: 4px 0;
+	font-size: 13px;
+}
+.swingShare .between {
+	flex-wrap: wrap;
+	gap: 4px;
+}
+@media (max-width: 820px) {
+	.reviewTools {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+@media (max-width: 510px) {
+	.reviewTools {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.scenarioFilters :is(select, input, button) {
+		font-size: 13px;
+	}
+	.limitLine label {
+		font-size: 13px;
+	}
+}

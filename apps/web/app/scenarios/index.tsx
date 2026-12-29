@@ -1,7 +1,17 @@
 import { ArrowUpRight, ChartNoAxesColumn } from "lucide-react";
-import { useState } from "react";
+import { Filters } from "./filters";
+import { initial, review, report } from "./review";
+import { downloadCsv } from "../csv";
+import { useState, useEffect } from "react";
 import { Cases, Difference, OutcomeField, amount } from "./cases";
-import { exposure, type Positions, compare, preset, pick } from "./model";
+import {
+	exposure,
+	type Positions,
+	compare,
+	preset,
+	pick,
+	reconcile,
+} from "./model";
 
 export function Scenarios({
 	positions,
@@ -18,6 +28,16 @@ export function Scenarios({
 	const [a, setA] = useState(() => preset("All void"));
 	const [b, setB] = useState(() => preset("Maximum"));
 	const { rows, totalA, totalB } = compare(holdings, a, b);
+	const [filters, update] = useState(initial);
+	const [threshold, change] = useState(50);
+	useEffect(() => {
+		const active = new Set(
+			positions.filter((p) => p.qty > 0).map((p) => p.market),
+		);
+		setA((previous) => reconcile(previous, active));
+		setB((previous) => reconcile(previous, active));
+	}, [positions]);
+	const { visible, flagged } = review(rows, titleFor, threshold, filters);
 	if (!rows.length)
 		return (
 			<article className="empty">
@@ -65,11 +85,19 @@ export function Scenarios({
 					One YES and one NO form a pair worth 100 cr in every outcome. The bars
 					show how much each market contributes to the total payout swing.
 				</p>
-				{rows.map((r) => (
+				<Filters
+					{...{ filters, update, threshold, change, flagged }}
+					total={rows.length}
+					shown={visible.length}
+					download={() =>
+						downloadCsv("pulsex-scenarios.csv", report(visible, threshold))
+					}
+				/>
+				{visible.map((r) => (
 					<section key={r.id} className="scenarioRow">
 						<div className="scenarioTitle">
 							<button type="button" onClick={() => openMarket(r.id)}>
-								{titleFor(r.id)}
+								{r.title}
 								<ArrowUpRight size={15} />
 							</button>
 							<small>
@@ -85,7 +113,10 @@ export function Scenarios({
 						<div className="swingShare">
 							<div className="between">
 								<b>{amount(r.swing)}</b>
-								<small>{+r.weight.toFixed(1)}%</small>
+								<small className={r.flagged ? "overLimit" : ""}>
+									{r.flagged ? "Flagged · " : ""}
+									{+r.weight.toFixed(1)}%
+								</small>
 							</div>
 							<div aria-hidden="true">
 								<span style={{ width: r.weight + "%" }} />
@@ -102,14 +133,14 @@ export function Scenarios({
 						<div className="caseRow">
 							<OutcomeField
 								label="A"
-								title={titleFor(r.id)}
+								title={r.title}
 								value={r.first}
 								credits={r.valueA}
 								change={(v) => setA(pick(a, r.id, v))}
 							/>
 							<OutcomeField
 								label="B"
-								title={titleFor(r.id)}
+								title={r.title}
 								value={r.second}
 								credits={r.valueB}
 								change={(v) => setB(pick(b, r.id, v))}
