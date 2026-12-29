@@ -999,6 +999,7 @@ export default function Home() {
 					</>
 				) : page === "Screener" ? (
 					<Screener
+						token={user?.token}
 						{...{ openMarket, saved, bookmark }}
 						back={() => navigate("Markets")}
 						analyze={(s) => {

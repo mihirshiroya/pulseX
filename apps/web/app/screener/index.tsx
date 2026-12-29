@@ -1,4 +1,5 @@
 import { screen, movement } from "./model";
+import { Saved } from "./saved";
 import { Filters } from "./filters";
 import {
 	defaults,
@@ -184,6 +185,7 @@ function Result({
 	);
 }
 type Props = {
+	token?: string;
 	openMarket: (id: string) => void;
 	back: () => void;
 	saved: string[];
@@ -191,6 +193,7 @@ type Props = {
 	analyze: (s: Shortlist) => void;
 };
 export function Screener({
+	token,
 	openMarket,
 	back,
 	saved,
@@ -269,6 +272,18 @@ export function Screener({
 					<RefreshCw size={16} />
 				</button>
 			</div>
+			{token && (
+				<Saved
+					key={token}
+					token={token}
+					criteria={criteria}
+					apply={(next) => {
+						update(next);
+						select([]);
+						refresh((v) => v + 1);
+					}}
+				/>
+			)}
 			{data ? (
 				<>
 					<Summary rows={rows} />

@@ -25,9 +25,9 @@ Market tiles answer what is open. Insights explains a selected market. The scree
 
 ## 66 · Save screens privately
 
-- [ ] Save named criteria in the signed-in user's account.
-- [ ] Restore filters across reloads and rerun them on fresh market data.
-- [ ] Delete with confirmation and enforce ownership, validation and account limits.
+- [x] Save named criteria in the signed-in user's account.
+- [x] Restore filters across reloads and rerun them on fresh market data.
+- [x] Delete with confirmation and enforce ownership, validation and account limits.
 
 ## 67 · Take results with you
 

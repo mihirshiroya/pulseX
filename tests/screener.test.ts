@@ -133,3 +133,68 @@ test("screening inverts NO extremes, separates missing data and combines close a
 		0,
 	);
 });
+
+test("private screens validate criteria, enforce ownership and serialize concurrent saves at the cap", async (t) => {
+	const app = await create();
+	await app.listen(0, "127.0.0.1");
+	t.after(() => app.close());
+	const base = await app.getUrl();
+	const path = base + "/me/screens";
+	async function register() {
+		const r = await fetch(base + "/auth/register", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				email: crypto.randomUUID() + "@example.org",
+				password: crypto.randomUUID(),
+			}),
+		});
+		assert.equal(r.status, 200);
+		const { token } = await r.json();
+		return {
+			authorization: "Bearer " + token,
+			"Content-Type": "application/json",
+		};
+	}
+	const a = await register(),
+		b = await register();
+	const save = (name: string, criteria: object = defaults) =>
+		fetch(path, {
+			method: "POST",
+			headers: a,
+			body: JSON.stringify({ name, criteria }),
+		});
+	assert.equal((await fetch(path)).status, 401);
+	for (const invalid of [
+		{ min: 61, max: 60 },
+		{ side: "VOID" },
+		{ order: "invalid" },
+		{ savedOnly: 1 },
+		{ query: "x".repeat(161) },
+		{ volume: -1 },
+		{ userid: "other" },
+	]) {
+		assert.equal((await save("bad", { ...defaults, ...invalid })).status, 400);
+	}
+	const created = await save("  High volume ");
+	assert.equal(created.status, 201);
+	const entry = await created.json();
+	assert.deepEqual(entry.criteria, defaults);
+	assert.equal(entry.name, "High volume");
+	assert.equal((await save("HIGH VOLUME")).status, 409);
+	assert.deepEqual(await (await fetch(path, { headers: b })).json(), []);
+	const remove = (headers: typeof a) =>
+		fetch(path + "/" + entry.id, { method: "DELETE", headers });
+	assert.equal((await remove(b)).status, 404);
+	const batch = await Promise.all(
+		Array.from({ length: 20 }, (_, i) => save("Screen " + i)),
+	);
+	assert.equal(batch.filter((r) => r.status === 201).length, 19);
+	assert.equal(batch.filter((r) => r.status === 409).length, 1);
+	const list = await fetch(path, { headers: a });
+	assert.match(list.headers.get("cache-control") ?? "", /private, no-store/);
+	assert.equal((await list.json()).length, 20);
+	assert.equal((await remove(a)).status, 200);
+	assert.equal((await remove(a)).status, 404);
+	assert.equal((await save("High volume")).status, 201);
+});

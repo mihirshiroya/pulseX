@@ -1,3 +1,4 @@
+import { savedScreens } from "./saved-screens";
 import { screener } from "./screener";
 import { insights } from "./insights";
 import { forecasts } from "./forecasts";
@@ -253,6 +254,7 @@ export async function create(verify = verifyGoogle) {
 	analytics(api, auth);
 	insights(api);
 	screener(api);
+	savedScreens(api, auth);
 	forecasts(api, auth);
 	risk(api);
 	api.get("/markets/:id/snapshot", async (req, res) => {

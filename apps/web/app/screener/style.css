@@ -165,7 +165,7 @@
 	flex-wrap: wrap;
 }
 .scanActions button,
-.scanTray > div button {
+.scanTray > :where(div) button {
 	padding: 9px;
 	font-size: 13px;
 	overflow-wrap: anywhere;
@@ -181,7 +181,7 @@
 	flex: 1 1 420px;
 	min-width: 0;
 }
-.scanTray > div button {
+.scanTray > :where(div) button {
 	color: var(--accent);
 	max-width: 100%;
 	text-align: left;
@@ -235,4 +235,60 @@
 	.scanSummary b {
 		font-size: 18px;
 	}
+}
+.myScreens {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--control);
+	padding: 14px 18px;
+}
+.myScreens summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 700;
+	color: var(--accent);
+	font-size: 14px;
+}
+.myScreens summary:after {
+	content: "+";
+	margin-left: auto;
+	font-size: 19px;
+}
+.myScreens[open] summary:after {
+	content: "−";
+}
+.myScreens p {
+	font-size: 14px;
+}
+.myScreens form,
+.storedScan {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+	flex-wrap: wrap;
+	margin-top: 12px;
+}
+.myScreens input,
+.storedScan button:where(:first-child) {
+	flex: 1 1 210px;
+	max-width: 100%;
+}
+.storedScan {
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+.storedScan button:where(:first-child) {
+	text-align: left;
+	justify-content: start;
+	overflow-wrap: anywhere;
+	color: var(--accent);
+}
+.myScreens button {
+	font-size: 13px;
+	padding: 10px 12px;
+}
+.myScreens [role="status"]:not(:empty) {
+	display: block;
+	margin-top: 10px;
 }

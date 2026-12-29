@@ -929,3 +929,49 @@ test("screener filters guest markets and opens a three-market NO comparison", as
 	).toHaveAttribute("aria-pressed", "true");
 	await expect(page.locator(".compareRow")).toHaveCount(3);
 });
+
+test("screener saves, restores and deletes private criteria after reload", async ({
+	page,
+}) => {
+	test.setTimeout(100000);
+	const { click } = await mockScan(page);
+	await page.goto(origin);
+	await click("Sign in");
+	await page
+		.getByPlaceholder("email")
+		.fill(crypto.randomUUID() + "@example.org");
+	await page.getByPlaceholder("password").fill(crypto.randomUUID());
+	await click("Create account");
+	await click("Screener");
+	await click("NO");
+	await click("7d");
+	await page.getByPlaceholder("Find a market").fill("Atlas");
+	await page.getByLabel("Min shares").fill("95");
+	await page.locator(".myScreens summary").click();
+	await page.getByLabel("Screen name").fill("My movers");
+	await click("Save screen");
+	await expect(page.getByText("Screen saved.", { exact: true })).toBeVisible();
+	await page.reload();
+	await click("Screener");
+	await page.locator(".myScreens summary").click();
+	await page.setViewportSize({ width: 320, height: 800 });
+	await click("My movers");
+	await expect(page.getByLabel("Min shares")).toHaveValue("95");
+	await expect(page.getByPlaceholder("Find a market")).toHaveValue("Atlas");
+	await expect(page.locator(".scanRow")).toHaveCount(1);
+	await expect(page.locator(".scanRow dd").first()).toHaveText("65%");
+	await expect(
+		page.getByRole("button", { name: "7d", exact: true }),
+	).toHaveAttribute("aria-pressed", "true");
+	await click("Delete My movers");
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await click("Cancel");
+	await click("Delete My movers");
+	await click("Confirm delete");
+	await expect(
+		page.getByText("Screen deleted.", { exact: true }),
+	).toBeVisible();
+	await expect(page.locator(".storedScan")).toHaveCount(0);
+});
