@@ -1,5 +1,7 @@
 # PulseX
 
+[Portfolio scenarios research and checklist](docs/portfolio-scenarios.md)
+
 [Market insights research and checklist](docs/market-insights.md)
 
 [Forecast journal research and checklist](docs/forecast-journal.md)
