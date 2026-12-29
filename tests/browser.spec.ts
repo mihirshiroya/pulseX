@@ -69,6 +69,18 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		await observer.close();
 		const trader = pages[0];
 		await trader.setViewportSize({ width: 390, height: 844 });
+		await trader.getByRole("button", { name: "Payout scenarios" }).click();
+		await expect(trader.locator(".scenarioRange b")).toHaveText([
+			"0 cr",
+			"100 cr",
+			"100 cr",
+		]);
+		await expect(trader.locator(".scenarioMatrix dd")).toHaveText([
+			"100 cr",
+			"0 cr",
+			"50 cr",
+		]);
+		await trader.getByRole("button", { name: "Overview", exact: true }).click();
 		await trader.getByLabel("Filter orders").selectOption("Working");
 		await expect(trader.getByText("No matching orders")).toBeVisible();
 		await trader.getByLabel("Filter orders").selectOption("Finished");

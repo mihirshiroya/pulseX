@@ -12,11 +12,17 @@ import {
 	Bell,
 	Ticket,
 } from "lucide-react";
+import { Scenarios } from "./scenarios";
 import { GoogleLogin } from "./google";
 export type WalletData = {
 	id: string;
 	balance: string;
-	positions: { market: string; outcome: string; qty: number }[];
+	positions: {
+		market: string;
+		outcome: string;
+		qty: number;
+		reserved?: number;
+	}[];
 	orders: {
 		id: string;
 		market: string;
@@ -167,6 +173,7 @@ export function TraderViews({
 	removeAlert,
 	cancel,
 }: Props) {
+	const [scenario, view] = useState(false);
 	const [direction, choose] = useState("All");
 	const [query, search] = useState("");
 	const [scope, filter] = useState("All");
@@ -297,140 +304,175 @@ export function TraderViews({
 					Sign out
 				</button>
 			</div>
-			<article className="metrics">
-				<div className="metric">
-					<small>
-						<Wallet size={16} />
-						Available balance
-					</small>
-					<b>
-						{Number(wallet?.balance ?? 0).toLocaleString("en-US")} <em>cr</em>
-					</b>
-				</div>
-				{[
-					["Realized P&L", stats?.me?.realized ?? 0],
-					["Unrealized P&L", stats?.me?.unrealized ?? 0],
-				].map(([label, value]) => (
-					<div className="metric" key={label}>
-						<small>{label}</small>
-						<b className={tone(+value)}>
-							{signed(+value, 2)} <em>cr</em>
-						</b>
-					</div>
-				))}
-			</article>
-			<div className="holdings">
-				<article>
-					<h3>
-						<Layers size={18} />
-						Positions
-					</h3>
-					{wallet && !wallet.positions.length && (
-						<p>Your filled purchases will appear here.</p>
-					)}
-					{wallet?.positions.map((p) => (
-						<div className="row" key={p.market + p.outcome}>
-							<button
-								className="revisit"
-								type="button"
-								onClick={() => openMarket(p.market)}
-							>
-								{titleFor(p.market)}
-								<ArrowUpRight size={14} />
-							</button>
-							<b className={p.outcome === "YES" ? "yes" : "no"}>
-								{p.qty} {p.outcome}
+			<div className="seg portfolioMode">
+				<button
+					type="button"
+					aria-pressed={!scenario}
+					onClick={() => view(false)}
+				>
+					Overview
+				</button>
+				<button
+					type="button"
+					aria-pressed={scenario}
+					onClick={() => view(true)}
+				>
+					Payout scenarios
+				</button>
+			</div>
+			{scenario ? (
+				wallet ? (
+					<Scenarios
+						key={wallet.id}
+						positions={wallet.positions}
+						titleFor={titleFor}
+						openMarket={openMarket}
+						explore={() => navigate("Markets")}
+					/>
+				) : (
+					<p role="status">Loading positions…</p>
+				)
+			) : (
+				<>
+					<article className="metrics">
+						<div className="metric">
+							<small>
+								<Wallet size={16} />
+								Available balance
+							</small>
+							<b>
+								{Number(wallet?.balance ?? 0).toLocaleString("en-US")}{" "}
+								<em>cr</em>
 							</b>
 						</div>
-					))}
-				</article>
-				<article>
-					<h3>
-						<Bell size={18} />
-						Price alerts
-					</h3>
-					{!stats?.watches.length && (
-						<p>Use the bell on a market to set a price target.</p>
-					)}
-					{stats?.watches.map((w) => (
-						<div className="row" key={w.market}>
-							<button
-								className="revisit"
-								type="button"
-								onClick={() => openMarket(w.market)}
-							>
-								{w.title}
-								<ArrowUpRight size={14} />
-							</button>
-							<b>YES ≥ {w.target} cr</b>
-							<button
-								type="button"
-								disabled={busy}
-								aria-label={"Remove alert for " + w.title}
-								onClick={() => removeAlert(w.market)}
-							>
-								Remove
-							</button>
-						</div>
-					))}
-				</article>
-			</div>
-			<article className="orders">
-				<h3>
-					<Ticket size={18} />
-					Orders
-				</h3>
-				<div className="toolstrip">
-					<select
-						value={scope}
-						onChange={(e) => filter(e.target.value)}
-						aria-label="Filter orders"
-					>
-						<option value="All">All ({orders.length})</option>
-						<option value="Working">Working ({count})</option>
-						<option value="Finished">Finished ({orders.length - count})</option>
-					</select>
-					<small>Up to 100 orders · Working first</small>
-				</div>
-				{orders.length > 0 && !visible.length && <p>No matching orders</p>}
-				{wallet && !wallet.orders.length && (
-					<div className="empty">
-						No orders yet
-						<button type="button" onClick={() => navigate("Markets")}>
-							Explore markets
-						</button>
+						{[
+							["Realized P&L", stats?.me?.realized ?? 0],
+							["Unrealized P&L", stats?.me?.unrealized ?? 0],
+						].map(([label, value]) => (
+							<div className="metric" key={label}>
+								<small>{label}</small>
+								<b className={tone(+value)}>
+									{signed(+value, 2)} <em>cr</em>
+								</b>
+							</div>
+						))}
+					</article>
+					<div className="holdings">
+						<article>
+							<h3>
+								<Layers size={18} />
+								Positions
+							</h3>
+							{wallet && !wallet.positions.length && (
+								<p>Your filled purchases will appear here.</p>
+							)}
+							{wallet?.positions.map((p) => (
+								<div className="row" key={p.market + p.outcome}>
+									<button
+										className="revisit"
+										type="button"
+										onClick={() => openMarket(p.market)}
+									>
+										{titleFor(p.market)}
+										<ArrowUpRight size={14} />
+									</button>
+									<b className={p.outcome === "YES" ? "yes" : "no"}>
+										{p.qty} {p.outcome}
+									</b>
+								</div>
+							))}
+						</article>
+						<article>
+							<h3>
+								<Bell size={18} />
+								Price alerts
+							</h3>
+							{!stats?.watches.length && (
+								<p>Use the bell on a market to set a price target.</p>
+							)}
+							{stats?.watches.map((w) => (
+								<div className="row" key={w.market}>
+									<button
+										className="revisit"
+										type="button"
+										onClick={() => openMarket(w.market)}
+									>
+										{w.title}
+										<ArrowUpRight size={14} />
+									</button>
+									<b>YES ≥ {w.target} cr</b>
+									<button
+										type="button"
+										disabled={busy}
+										aria-label={"Remove alert for " + w.title}
+										onClick={() => removeAlert(w.market)}
+									>
+										Remove
+									</button>
+								</div>
+							))}
+						</article>
 					</div>
-				)}
-				{visible.map((o) => (
-					<div className="row" key={o.id}>
-						<div>
-							<button
-								className="revisit"
-								type="button"
-								onClick={() => openMarket(o.market)}
+					<article className="orders">
+						<h3>
+							<Ticket size={18} />
+							Orders
+						</h3>
+						<div className="toolstrip">
+							<select
+								value={scope}
+								onChange={(e) => filter(e.target.value)}
+								aria-label="Filter orders"
 							>
-								{titleFor(o.market)}
-								<ArrowUpRight size={14} />
-							</button>
-							<small>
-								{o.action} {o.outcome} @ {o.price} cr
-							</small>
+								<option value="All">All ({orders.length})</option>
+								<option value="Working">Working ({count})</option>
+								<option value="Finished">
+									Finished ({orders.length - count})
+								</option>
+							</select>
+							<small>Up to 100 orders · Working first</small>
 						</div>
-						<span className={o.status === "filled" ? "yes" : "orderState"}>
-							{o.filled}/{o.qty} · {o.status}
-						</span>
-						{o.status === "open" && (
-							<button
-								type="button"
-								disabled={busy}
-								onClick={() => cancel(o.id)}
-							>
-								Cancel
-							</button>
+						{orders.length > 0 && !visible.length && <p>No matching orders</p>}
+						{wallet && !wallet.orders.length && (
+							<div className="empty">
+								No orders yet
+								<button type="button" onClick={() => navigate("Markets")}>
+									Explore markets
+								</button>
+							</div>
 						)}
-					</div>
-				))}
-			</article>
+						{visible.map((o) => (
+							<div className="row" key={o.id}>
+								<div>
+									<button
+										className="revisit"
+										type="button"
+										onClick={() => openMarket(o.market)}
+									>
+										{titleFor(o.market)}
+										<ArrowUpRight size={14} />
+									</button>
+									<small>
+										{o.action} {o.outcome} @ {o.price} cr
+									</small>
+								</div>
+								<span className={o.status === "filled" ? "yes" : "orderState"}>
+									{o.filled}/{o.qty} · {o.status}
+								</span>
+								{o.status === "open" && (
+									<button
+										type="button"
+										disabled={busy}
+										onClick={() => cancel(o.id)}
+									>
+										Cancel
+									</button>
+								)}
+							</div>
+						))}
+					</article>
+				</>
+			)}
 		</>
 	);
 }

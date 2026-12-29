@@ -10,10 +10,10 @@ A trader may own both sides of a market. The existing ticket describes one order
 
 ## 60 · Holdings and payout range
 
-- [ ] Add a private Portfolio view fed by the authenticated positions response.
-- [ ] Group shares by market and show paired shares, directional shares and sell reservations.
-- [ ] Calculate each market's YES, NO and VOID payout and portfolio low and high totals.
-- [ ] Rank markets by payout swing and visualize each share of the total swing.
+- [x] Add a private Portfolio view fed by the authenticated positions response.
+- [x] Group shares by market and show paired shares, directional shares and sell reservations.
+- [x] Calculate each market's YES, NO and VOID payout and portfolio low and high totals.
+- [x] Rank markets by payout swing and visualize each share of the total swing.
 
 ## 61 · Compare outcomes
 

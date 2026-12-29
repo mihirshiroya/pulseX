@@ -1,0 +1,129 @@
+.portfolioMode {
+	width: fit-content;
+	max-width: 100%;
+	margin-bottom: 18px;
+	flex-wrap: wrap;
+}
+.scenarios {
+	display: grid;
+	gap: 18px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.scenarioSummary {
+	display: grid;
+	grid-template-columns: 1fr 1.35fr;
+	gap: 32px;
+	align-items: center;
+	background:
+		radial-gradient(ellipse at 96% -45%, #94476466, transparent 60%),
+		linear-gradient(110deg, #281728, #151121 58%, #24192c);
+}
+.scenarioSummary p,
+.scenarioTable p {
+	margin: 8px 0 0;
+	font-size: 14px;
+	max-width: 82ch;
+}
+.scenarioRange,
+.scenarioMatrix {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+	margin: 0;
+}
+.scenarioRange b {
+	display: block;
+	font: 600 clamp(21px, 2.1vw, 34px) var(--display);
+	margin-top: 5px;
+	overflow-wrap: anywhere;
+}
+.scenarioRange > div:last-child b,
+.scenarioTitle svg {
+	color: var(--accent);
+}
+.scenarioRow {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(0, 1.25fr) minmax(150px, 0.74fr) minmax(
+			0,
+			1.6fr
+		);
+	gap: 32px;
+	border-top: 1px solid var(--line);
+	padding: 20px 0;
+}
+.scenarioTable p {
+	margin-bottom: 22px;
+}
+.scenarioRow:last-child {
+	padding-bottom: 0;
+}
+.scenarioTitle button {
+	background: none;
+	border: 0;
+	text-align: left;
+	overflow-wrap: anywhere;
+	padding: 0;
+	font-size: 15px;
+}
+.scenarioTitle small {
+	display: block;
+	margin-top: 4px;
+}
+.scenarioMatrix dt {
+	font-size: 13px;
+	color: var(--dim);
+}
+.scenarioMatrix dd {
+	margin: 4px 0 0;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+.swingShare > div:last-child {
+	height: 6px;
+	border-radius: 6px;
+	background: var(--line);
+	margin-top: 10px;
+	overflow: hidden;
+}
+.swingShare span {
+	display: block;
+	height: 100%;
+	border-radius: 6px;
+	background: linear-gradient(90deg, var(--lavender), var(--accent));
+}
+@media (max-width: 950px) {
+	.scenarioSummary {
+		grid-template-columns: 1fr;
+		gap: 16px;
+	}
+	.scenarioRow {
+		grid-template-columns: 1fr 1fr;
+		gap: 16px;
+	}
+	.scenarioMatrix {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 590px) {
+	.scenarioRow {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.scenarioRange,
+	.scenarioMatrix {
+		gap: 8px;
+	}
+	.scenarioRange b {
+		font-size: 17px;
+	}
+	.scenarioMatrix dt,
+	.scenarioRange small {
+		font-size: 12px;
+	}
+	.scenarioMatrix dd {
+		font-size: 14px;
+	}
+	.portfolioMode button {
+		padding: 7px 9px;
+	}
+}
