@@ -10,11 +10,11 @@ Market tiles answer what is open. Insights explains a selected market. The scree
 
 ## 64 · Scan open markets
 
-- [ ] Add a guest-accessible screener for active markets before their deadline.
-- [ ] Switch between one hour, one day and one week on one server clock.
-- [ ] Display share volume, execution count, last price, price range and percentage-point change.
-- [ ] Draw price trends with gaps and distinguish missing trades from flat prices.
-- [ ] Show activity totals and allow manual refresh, retry and navigation to trading.
+- [x] Add a guest-accessible screener for active markets before their deadline.
+- [x] Switch between one hour, one day and one week on one server clock.
+- [x] Display share volume, execution count, last price, price range and percentage-point change.
+- [x] Draw price trends with gaps and distinguish missing trades from flat prices.
+- [x] Show activity totals and allow manual refresh, retry and navigation to trading.
 
 ## 65 · Narrow and compare
 

@@ -1,0 +1,132 @@
+.toolstrip .scanLink {
+	color: var(--accent);
+}
+.scan {
+	display: grid;
+	gap: 16px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.scanHead {
+	flex-wrap: wrap;
+}
+.scanHead > button:where(:first-child) {
+	margin-right: auto;
+}
+.scanSummary {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	background:
+		radial-gradient(ellipse at 90% -40%, #ff8aac45, transparent 65%),
+		linear-gradient(110deg, #27172a, #151121 55%, #24192c);
+}
+.scanSummary > div + div {
+	border-left: 1px solid var(--line-hi);
+	padding-left: 12%;
+}
+.scanSummary small {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.scanSummary svg,
+.scanTitle svg {
+	color: var(--accent);
+}
+.scanSummary b {
+	display: block;
+	font: 600 clamp(24px, 2.5vw, 37px) var(--display);
+	margin: 6px 0;
+	overflow-wrap: anywhere;
+}
+.scanSummary .no {
+	margin-left: 12px;
+}
+.scanResults p {
+	margin: 7px 0 18px;
+	font-size: 14px;
+}
+.scanRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1.3fr) minmax(90px, 0.6fr) minmax(0, 2.2fr);
+	gap: 22px;
+	align-items: center;
+	padding: 20px 0;
+	border-top: 1px solid var(--line);
+}
+.scanTitle button {
+	border: 0;
+	background: transparent;
+	padding: 0;
+	text-align: left;
+	overflow-wrap: anywhere;
+	font-size: 15px;
+}
+.scanTitle small {
+	display: block;
+	margin-top: 6px;
+}
+.scanTrend svg {
+	display: block;
+	width: 100%;
+	max-height: 54px;
+}
+.scanRow dl {
+	display: grid;
+	grid-template-columns: 1fr 1fr 1.2fr 1fr 0.8fr;
+	gap: 9px;
+	margin: 0;
+}
+.scanRow dt {
+	font-size: 13px;
+	color: var(--dim);
+}
+.scanRow dd {
+	font-weight: 700;
+	overflow-wrap: anywhere;
+	margin: 5px 0 0;
+}
+@media (max-width: 970px) {
+	.scanRow {
+		grid-template-columns: minmax(0, 2fr) minmax(92px, 1fr);
+		gap: 14px;
+	}
+	.scanRow dl {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 630px) {
+	.scanHead small {
+		order: 4;
+		width: 100%;
+	}
+	.scanHead > button {
+		padding: 9px;
+		font-size: 13px;
+	}
+	.scanSummary {
+		gap: 9px;
+		padding: 16px 12px;
+	}
+	.scanSummary > div + div {
+		padding-left: 10px;
+	}
+	.scanSummary small {
+		font-size: 12px;
+	}
+	.scanSummary b {
+		font-size: 20px;
+	}
+	.scanSummary .no {
+		margin-left: 3px;
+	}
+	.scanSummary svg {
+		display: none;
+	}
+	.scanRow dl {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.scanTitle small {
+		font-size: 12px;
+	}
+}

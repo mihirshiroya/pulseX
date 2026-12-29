@@ -133,6 +133,19 @@ test("two traders mint one pair and a disconnected observer catches up", async (
 		expect(
 			await trader.evaluate(() => document.documentElement.scrollWidth),
 		).toBe(390);
+		await trader.getByRole("button", { name: "Markets", exact: true }).click();
+		await trader.getByRole("button", { name: "Screener", exact: true }).click();
+		const scanned = trader.locator(".scanRow").filter({ hasText: title });
+		await expect(scanned.locator("dd")).toHaveText([
+			"50%",
+			"0 pp",
+			"50 / 50%",
+			"1",
+			"1",
+		]);
+		await trader.getByRole("button", { name: "1h", exact: true }).click();
+		await scanned.getByRole("button", { name: title }).click();
+		await expect(trader.getByRole("heading", { name: title })).toBeVisible();
 		await trader.getByRole("button", { name: "Insights", exact: true }).click();
 		await trader.getByLabel("Primary market").selectOption(id);
 		await expect(trader.locator(".studyChart h2")).toHaveText(title, {

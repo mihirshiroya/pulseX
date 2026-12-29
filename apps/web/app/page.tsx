@@ -30,6 +30,7 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
+import { Screener } from "./screener";
 import { Insights } from "./insights";
 import { Journal } from "./journal";
 import { Forecast } from "./forecast";
@@ -161,7 +162,11 @@ export default function Home() {
 	function navigate(next: string) {
 		setReview("");
 
-		show(!user && next !== "Markets" && next !== "Insights" ? "Account" : next);
+		show(
+			!user && next !== "Markets" && next !== "Insights" && next !== "Screener"
+				? "Account"
+				: next,
+		);
 		tell("");
 		window.scrollTo(0, 0);
 	}
@@ -409,11 +414,13 @@ export default function Home() {
 						<h1>{page}</h1>
 						<small className={online ? "live" : "offline"}>
 							<i />
-							{page === "Insights"
-								? "Historical"
-								: online
-									? "Live"
-									: "Connecting"}{" "}
+							{page === "Screener"
+								? "Snapshot"
+								: page === "Insights"
+									? "Historical"
+									: online
+										? "Live"
+										: "Connecting"}{" "}
 							· Simulated activity
 						</small>
 					</div>
@@ -477,6 +484,14 @@ export default function Home() {
 				{page === "Markets" ? (
 					<>
 						<div className="toolstrip">
+							<button
+								type="button"
+								className="scanLink"
+								onClick={() => navigate("Screener")}
+							>
+								<ChartNoAxesCombined size={16} />
+								Screener
+							</button>
 							<button
 								type="button"
 								title="Bookmarks on this browser"
@@ -979,6 +994,8 @@ export default function Home() {
 							</div>
 						)}
 					</>
+				) : page === "Screener" ? (
+					<Screener openMarket={openMarket} back={() => navigate("Markets")} />
 				) : page === "Insights" ? (
 					<Insights initial={id} markets={markets} openMarket={openMarket} />
 				) : !user ? (
