@@ -30,6 +30,7 @@ import {
 	X,
 	type LucideIcon,
 } from "lucide-react";
+import type { Shortlist } from "../../../packages/contracts/screener";
 import { Screener } from "./screener";
 import { Insights } from "./insights";
 import { Journal } from "./journal";
@@ -108,7 +109,7 @@ export default function Home() {
 			/* Browser storage is optional. */
 		}
 	}, []);
-	function bookmark() {
+	function bookmark(id: string) {
 		const ids = saved.includes(id)
 			? saved.filter((key) => key !== id)
 			: [...saved, id];
@@ -159,7 +160,9 @@ export default function Home() {
 
 		if (reviewForecast) setReview(key);
 	}
+	const [shortlist, seed] = useState<Shortlist>();
 	function navigate(next: string) {
+		seed(undefined);
 		setReview("");
 
 		show(
@@ -592,7 +595,7 @@ export default function Home() {
 												aria-pressed={saved.includes(id)}
 												aria-label="Save market"
 												title="Save market in this browser"
-												onClick={bookmark}
+												onClick={() => bookmark(id)}
 											>
 												<Bookmark
 													size={17}
@@ -995,9 +998,21 @@ export default function Home() {
 						)}
 					</>
 				) : page === "Screener" ? (
-					<Screener openMarket={openMarket} back={() => navigate("Markets")} />
+					<Screener
+						{...{ openMarket, saved, bookmark }}
+						back={() => navigate("Markets")}
+						analyze={(s) => {
+							navigate("Insights");
+							seed(s);
+						}}
+					/>
 				) : page === "Insights" ? (
-					<Insights initial={id} markets={markets} openMarket={openMarket} />
+					<Insights
+						shortlist={shortlist}
+						initial={id}
+						markets={markets}
+						openMarket={openMarket}
+					/>
 				) : !user ? (
 					<Account
 						busy={busy}

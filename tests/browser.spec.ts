@@ -809,3 +809,123 @@ test("portfolio scenarios filter, flag, export and respond to settled holdings",
 	await expect(page.getByLabel("Search markets")).toBeVisible();
 	expect(orders).toHaveLength(0);
 });
+
+async function mockScan(page: Page) {
+	const markets = [
+		"Atlas cup",
+		"Harbor election",
+		"Lunar launch",
+		"Quiet market",
+	].map((title, i) => ({
+		title,
+		id: "scan" + i,
+		rule: "Demo",
+		status: "active",
+		closes: "2030-01-01T00:00:00Z",
+	}));
+	await page.route(origin + "/markets", (route) =>
+		route.fulfill({ json: markets }),
+	);
+	const rows = markets.map((m, i) => ({
+		...m,
+		open: i === 3 ? null : 50,
+		last: [35, 60, 51, null][i],
+		high: i === 3 ? null : 65,
+		low: i === 3 ? null : 30,
+		volume: i === 3 ? 0 : 100 - i * 10,
+		trades: i === 3 ? 0 : 3,
+		trend:
+			i === 3
+				? []
+				: [
+						{ slot: 0, price: 50 },
+						{ slot: 1, price: 55 },
+						{ slot: 23, price: [35, 60, 51][i] },
+					],
+	}));
+	const asOf = "2029-12-31T13:00:00Z";
+	const url = origin + "/markets/discovery/screen?*";
+	await page.route(url, (route) =>
+		route.fulfill({
+			json: {
+				range: new URL(route.request().url()).searchParams.get("range"),
+				asOf,
+				rows,
+			},
+		}),
+	);
+	const click = (name: string) =>
+		page.getByRole("button", { name, exact: true }).click();
+	return { click, markets, asOf, url };
+}
+
+test("screener filters guest markets and opens a three-market NO comparison", async ({
+	page,
+}) => {
+	test.setTimeout(80000);
+	const { click, markets, asOf, url } = await mockScan(page);
+	let fail = true;
+	await page.route(url, (r) =>
+		fail ? r.fulfill({ status: 503 }) : r.fallback(),
+	);
+	await page.goto(origin);
+	await click("Screener");
+	await expect(
+		page.getByText("Could not load open markets.", { exact: false }),
+	).toBeVisible();
+	fail = false;
+	await click("Retry");
+	const rows = page.locator(".scanRow");
+	await expect(rows).toHaveCount(4);
+	await expect(rows.first().locator(".scanTrend line")).toHaveCount(1);
+	await click("7d");
+	await click("NO");
+	await click("Bookmark Atlas cup");
+	await click("Saved only");
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first().locator("dd")).toHaveText([
+		"65%",
+		"+15 pp",
+		"35 / 70%",
+		"100",
+		"3",
+	]);
+	await click("Compare Atlas cup");
+	await click("Clear filters");
+	await page.getByLabel("Rank by").selectOption("Nearest 50%");
+	await expect(rows.first()).toContainText("Lunar launch");
+	await page.getByLabel("Price move").selectOption("Falling");
+	await expect(rows).toHaveCount(2);
+	await click("Compare Lunar launch");
+	await click("Compare Harbor election");
+	await click("Clear filters");
+	await expect(
+		page.getByRole("button", { name: "Compare Quiet market" }),
+	).toBeDisabled();
+	await page.setViewportSize({ width: 320, height: 800 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		320,
+	);
+	await page.route("**/markets/*/insights?*", (r) =>
+		r.fulfill({
+			json: {
+				asOf,
+				end: asOf,
+				anchored: false,
+				seconds: 3600,
+				count: 168,
+				series: [0, 2, 1].map((i) => ({ ...markets[i], bars: [] })),
+			},
+		}),
+	);
+	const request = page.waitForRequest("**/markets/scan0/insights?*");
+	await click("Open Insights (3/3)");
+	const params = new URL((await request).url()).searchParams;
+	expect(params.getAll("compare")).toEqual(["scan2", "scan1"]);
+	expect(params.get("range")).toBe("7d");
+	expect(params.get("anchor")).toBe("now");
+	await expect(
+		page.getByRole("button", { name: "NO", exact: true }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(page.locator(".compareRow")).toHaveCount(3);
+});

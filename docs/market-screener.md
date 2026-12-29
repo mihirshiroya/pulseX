@@ -18,10 +18,10 @@ Market tiles answer what is open. Insights explains a selected market. The scree
 
 ## 65 · Narrow and compare
 
-- [ ] Switch between YES and NO prices and changes.
-- [ ] Rank by volume, gains, declines, price, closing time or proximity to 50%.
-- [ ] Combine title, direction, volume, price band, bookmark and deadline filters.
-- [ ] Reuse market bookmarks and compare a shortlist of up to three in Insights.
+- [x] Switch between YES and NO prices and changes.
+- [x] Rank by volume, gains, declines, price, closing time or proximity to 50%.
+- [x] Combine title, direction, volume, price band, bookmark and deadline filters.
+- [x] Reuse market bookmarks and compare a shortlist of up to three in Insights.
 
 ## 66 · Save screens privately
 

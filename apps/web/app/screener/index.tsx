@@ -1,5 +1,15 @@
+import { screen, movement } from "./model";
+import { Filters } from "./filters";
+import {
+	defaults,
+	type Criteria,
+	type Shortlist,
+} from "../../../../packages/contracts/screener";
 import { useState, useEffect } from "react";
 import {
+	Bookmark,
+	Plus,
+	Check,
 	ArrowLeft,
 	ArrowUpRight,
 	RefreshCw,
@@ -93,13 +103,24 @@ function Summary({ rows }: { rows: ScanRow[] }) {
 		</article>
 	);
 }
-const movement = (r: ScanRow) => (r.last ?? 0) - (r.open ?? 0);
 function Result({
 	row,
 	openMarket,
+	side,
+	saved,
+	bookmark,
+	selected,
+	toggle,
+	full,
 }: {
 	row: ScanRow;
-	openMarket: (id: string) => void;
+	openMarket: Props["openMarket"];
+	side: Criteria["side"];
+	saved: boolean;
+	bookmark: Props["bookmark"];
+	selected: boolean;
+	toggle: () => void;
+	full: boolean;
 }) {
 	const delta = movement(row);
 	const tone = delta > 0 ? "yes" : delta < 0 ? "no" : "";
@@ -116,7 +137,7 @@ function Result({
 			</div>
 			<dl>
 				<div>
-					<dt>Last YES</dt>
+					<dt>Last {side}</dt>
 					<dd>{row.last === null ? "—" : row.last + "%"}</dd>
 				</div>
 				<div>
@@ -138,12 +159,51 @@ function Result({
 					<dd>{format(row.trades)}</dd>
 				</div>
 			</dl>
+			<div className="scanActions">
+				<button
+					type="button"
+					aria-pressed={saved}
+					aria-label={"Bookmark " + row.title}
+					title="Bookmark in this browser"
+					onClick={() => bookmark(row.id)}
+				>
+					<Bookmark size={16} fill={saved ? "currentColor" : "none"} />
+				</button>
+				<button
+					type="button"
+					aria-pressed={selected}
+					aria-label={"Compare " + row.title}
+					title="Add to comparison"
+					disabled={full && !selected}
+					onClick={toggle}
+				>
+					{selected ? <Check size={16} /> : <Plus size={16} />}Compare
+				</button>
+			</div>
 		</section>
 	);
 }
-type Props = { openMarket: (id: string) => void; back: () => void };
-export function Screener({ openMarket, back }: Props) {
-	const [range, period] = useState<WindowKey>("24h");
+type Props = {
+	openMarket: (id: string) => void;
+	back: () => void;
+	saved: string[];
+	bookmark: (id: string) => void;
+	analyze: (s: Shortlist) => void;
+};
+export function Screener({
+	openMarket,
+	back,
+	saved,
+	bookmark,
+	analyze,
+}: Props) {
+	const [criteria, set] = useState(defaults);
+	const { range, side } = criteria;
+	const [selected, select] = useState<string[]>([]);
+	function update(next: Criteria) {
+		more(20);
+		set(next);
+	}
 	const [version, refresh] = useState(0);
 	const [result, store] = useState<{ key: string; scan?: Scan }>();
 	const key = range + "-" + version;
@@ -164,6 +224,11 @@ export function Screener({ openMarket, back }: Props) {
 	}, [key, range]);
 	const data = result?.key === key ? result.scan : undefined;
 	const [limit, more] = useState(20);
+	const { rows, visible } = data
+		? screen(data, criteria, saved)
+		: { rows: [], visible: [] };
+	const ids = selected.filter((id) => rows.some((r) => r.id === id));
+
 	return (
 		<div className="scan">
 			<div className="between scanHead">
@@ -173,12 +238,24 @@ export function Screener({ openMarket, back }: Props) {
 				</button>
 				{data && <small>As of {utc(data.asOf)}</small>}
 				<div className="seg">
+					{(["YES", "NO"] as const).map((s) => (
+						<button
+							type="button"
+							key={s}
+							aria-pressed={side === s}
+							onClick={() => update({ ...criteria, side: s })}
+						>
+							{s}
+						</button>
+					))}
+				</div>
+				<div className="seg">
 					{(Object.keys(windows) as WindowKey[]).map((k) => (
 						<button
 							key={k}
 							type="button"
 							aria-pressed={k === range}
-							onClick={() => period(k)}
+							onClick={() => update({ ...criteria, range: k })}
 						>
 							{k}
 						</button>
@@ -194,20 +271,63 @@ export function Screener({ openMarket, back }: Props) {
 			</div>
 			{data ? (
 				<>
-					<Summary rows={data.rows} />
+					<Summary rows={rows} />
+					<Filters {...{ criteria, update }} />
+					{ids.length > 0 && (
+						<div className="scanTray">
+							<div>
+								{ids.map((id) => (
+									<button
+										type="button"
+										key={id}
+										onClick={() => select(ids.filter((v) => v !== id))}
+										aria-label={
+											"Remove " + rows.find((r) => r.id === id)?.title
+										}
+									>
+										{rows.find((r) => r.id === id)?.title} ×
+									</button>
+								))}
+							</div>
+							<button
+								type="button"
+								className="primary"
+								onClick={() => analyze({ ids, range, side })}
+							>
+								Open Insights ({ids.length}/3)
+								<ArrowUpRight size={15} />
+							</button>
+						</div>
+					)}
 					<article className="scanResults">
-						<h3>Open markets</h3>
+						<h3>Matching markets · {visible.length}</h3>
 						<p>
 							Change runs from first to last trade in this window. Trends show
 							interval closes. Gaps mean no trades.
 						</p>
-						{data.rows.slice(0, limit).map((row) => (
-							<Result key={row.id} row={row} openMarket={openMarket} />
+						{visible.slice(0, limit).map((row) => (
+							<Result
+								key={row.id}
+								{...{ row, side, openMarket, bookmark }}
+								saved={saved.includes(row.id)}
+								selected={ids.includes(row.id)}
+								full={ids.length >= 3}
+								toggle={() =>
+									select(
+										ids.includes(row.id)
+											? ids.filter((id) => id !== row.id)
+											: [...ids, row.id],
+									)
+								}
+							/>
 						))}
+						{!visible.length && data.rows.length > 0 && (
+							<p className="empty">No markets match these filters.</p>
+						)}
 						{!data.rows.length && (
 							<p className="empty">No open markets right now.</p>
 						)}
-						{data.rows.length > limit && (
+						{visible.length > limit && (
 							<button type="button" onClick={() => more((n) => n + 20)}>
 								Show more markets
 							</button>

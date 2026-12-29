@@ -20,7 +20,7 @@
 		radial-gradient(ellipse at 90% -40%, #ff8aac45, transparent 65%),
 		linear-gradient(110deg, #27172a, #151121 55%, #24192c);
 }
-.scanSummary > div + div {
+.scanSummary > :where(div) + div {
 	border-left: 1px solid var(--line-hi);
 	padding-left: 12%;
 }
@@ -48,7 +48,7 @@
 }
 .scanRow {
 	display: grid;
-	grid-template-columns: minmax(0, 1.3fr) minmax(90px, 0.6fr) minmax(0, 2.2fr);
+	grid-template-columns: minmax(0, 1.3fr) minmax(90px, 0.6fr) minmax(0, 2.2fr) auto;
 	gap: 22px;
 	align-items: center;
 	padding: 20px 0;
@@ -86,7 +86,7 @@
 	overflow-wrap: anywhere;
 	margin: 5px 0 0;
 }
-@media (max-width: 970px) {
+@media (max-width: 1110px) {
 	.scanRow {
 		grid-template-columns: minmax(0, 2fr) minmax(92px, 1fr);
 		gap: 14px;
@@ -108,7 +108,7 @@
 		gap: 9px;
 		padding: 16px 12px;
 	}
-	.scanSummary > div + div {
+	.scanSummary > :where(div) + div {
 		padding-left: 10px;
 	}
 	.scanSummary small {
@@ -128,5 +128,111 @@
 	}
 	.scanTitle small {
 		font-size: 12px;
+	}
+}
+.scanMain,
+.scanLimits {
+	display: grid;
+	gap: 12px;
+	align-items: end;
+}
+.scanMain {
+	grid-template-columns: 1.5fr 1fr 1fr 1fr;
+}
+.scanLimits {
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
+	margin-top: 12px;
+}
+.scanFilters label {
+	display: grid;
+	gap: 6px;
+	color: var(--dim);
+	font-size: 13px;
+	min-width: 0;
+}
+.scanFilters :is(input, select) {
+	color: var(--ink);
+	width: 100%;
+	background: var(--inset);
+	font-size: 14px;
+}
+.scanActions,
+.scanTray,
+.scanTray > div {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+.scanActions button,
+.scanTray > div button {
+	padding: 9px;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.scanTray {
+	justify-content: space-between;
+	background: var(--surface);
+	padding: 14px;
+	border: 1px solid var(--line-hi);
+	border-radius: var(--radius);
+}
+.scanTray > div {
+	flex: 1 1 420px;
+	min-width: 0;
+}
+.scanTray > div button {
+	color: var(--accent);
+	max-width: 100%;
+	text-align: left;
+}
+.scanActions [aria-pressed="true"],
+.scanLimits [aria-pressed="true"] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+.clearScan {
+	background: none;
+}
+@media (max-width: 1110px) {
+	.scanActions {
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 800px) {
+	.scanMain {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.scanLimits {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.scanLimits button {
+		width: fit-content;
+		padding: 8px;
+	}
+	.scanLimits .clearScan {
+		grid-column: 2 / -1;
+	}
+	.scanFilters :is(input, select) {
+		padding: 10px 6px;
+	}
+}
+@media (max-width: 520px) {
+	.scanLimits button:first-of-type {
+		grid-column: span 2;
+	}
+	.scanLimits .clearScan {
+		grid-column: 3;
+		font-size: 12px;
+	}
+	.scanMain,
+	.scanLimits {
+		gap: 7px;
+	}
+	.scanHead .seg button {
+		padding: 6px 9px;
+	}
+	.scanSummary b {
+		font-size: 18px;
 	}
 }

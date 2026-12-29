@@ -13,17 +13,19 @@ import { ComparePicker, Comparison } from "./compare";
 import { Replay } from "./replay";
 import { Plot } from "./plot";
 
+import type { Shortlist } from "../../../../packages/contracts/screener";
 type Props = {
+	shortlist?: Shortlist;
 	markets: Market[];
 	initial: string;
 	openMarket: (id: string) => void;
 };
-export function Insights({ markets, initial, openMarket }: Props) {
+export function Insights({ markets, initial, openMarket, shortlist }: Props) {
 	// Market discovery polls independently. Keep the replay selection tied to
 	// its original snapshot, even if discovery changes while it is playing.
 	const [locked, lock] = useState<Market[] | null>(null);
 	const options = locked ?? markets.filter((m) => m.status !== "draft");
-	const [selection, select] = useState([initial]);
+	const [selection, select] = useState(shortlist?.ids ?? [initial]);
 	const [primary, ...rest] = selection;
 	const id = options.find((m) => m.id === primary)?.id ?? options[0]?.id;
 	const ids = [
@@ -33,9 +35,9 @@ export function Insights({ markets, initial, openMarket }: Props) {
 	function choose(target: string) {
 		select(ids.map((v) => (v === id ? target : v === target ? id : v)));
 	}
-	const [range, period] = useState<WindowKey>("1h");
-	const [anchor, align] = useState("latest");
-	const [side, pick] = useState<Outcome>("YES");
+	const [range, period] = useState<WindowKey>(shortlist?.range ?? "1h");
+	const [anchor, align] = useState(shortlist ? "now" : "latest");
+	const [side, pick] = useState<Outcome>(shortlist?.side ?? "YES");
 
 	const [version, refresh] = useState(0);
 	const [result, setResult] = useState<{ key: string; data?: Snapshot }>();
