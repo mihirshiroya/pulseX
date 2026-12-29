@@ -6,7 +6,7 @@ Resumed from origin/main at 8d7dccc. Rechecked the checkout against GitHub main 
 
 All 12 items in the [research and checklist](docs/market-insights.md) are complete. The read-only view supports trade history, three-market comparison, outcome-specific CSV and interval replay. Migration 014 adds a market and timestamp index to trades. Apply it with `pnpm migrate`. The simulator remains private.
 
-All 34 Node tests and 8 Chromium tests passed locally. Two traders and a reconnecting observer exercised a real simulated fill. Controlled histories covered sparse comparisons, inverted prices, replay controls, CSV cutoffs and refresh on exit. The three views fit widths of 320, 390, 768, 902, 1024 and 1360 pixels in Chromium. The throughput results below predate this release and do not measure the history API.
+All 34 Node tests and 8 Chromium tests passed locally. Two traders and a reconnecting observer exercised a real simulated fill. Controlled histories covered sparse comparisons, inverted prices, replay controls, CSV cutoffs and refresh on exit. The three views fit widths of 320, 390, 768, 902, 1024 and 1360 pixels in Chromium. The concurrent test below measures simulated order submission. The history read was measured separately.
 
 The timestamp follow-up passed 34 Node tests and the three affected browser scenarios. The download matched PostgreSQL to the microsecond. A local history read across all three demo markets covered 1,054 simulated trades in a seven-day window ending at the primary market's latest trade. After five warmups, 40 sequential Node requests to the development API on loopback measured **12.30 ms p50, 26.46 ms p95 and 48.50 ms maximum** through JSON parsing. Percentiles use nearest rank. No concurrent order generator or socket load was running during this sample.
 
@@ -15,6 +15,22 @@ The timestamp follow-up passed 34 Node tests and the three affected browser scen
 The [research and checklist](docs/forecast-journal.md) cover the private forecast editor, revision history, filtered journal, CSV, scoring and calibration. Migration 013 is additive. The new reads run on demand from the editor and journal. The feature does not submit orders or change account balances. All 30 Node tests and 6 Chromium tests passed locally. The load results below belong to the previously measured revision. This feature release did not rerun the soak.
 
 ## Full-scale and soak results
+
+**Passed for the Insights release at b29124c** in [Actions run 52149386900](https://github.com/mihirshiroya/pulseX/actions/runs/52149386900). Both synthetic runs issued 500 orders/s across 100 markets with at least 5,000 subscribed clients and one Chromium observer. The runs used the PostgreSQL capacity profile on separate four-CPU runners. Every submitted order returned HTTP 200 and filled. The accounting and drain checks passed.
+
+| Measurement | [30 seconds](load/results/runner-161256498355.jsonl) | [Five minutes](load/results/runner-161256497946.jsonl) |
+|---|---:|---:|
+| Filled orders | 15,000 | 150,000 |
+| Client POST /orders p95 | **37.51 ms** | **27.95 ms** |
+| Slowest 30-second window p95 | 37.51 ms | 48.09 ms |
+| Server intake p95 | 30.36 ms | 20.89 ms |
+| Trade to socket p95 | 124 ms | 230 ms |
+| Trade to Chromium p95 | 139 ms | 244 ms |
+| Browser samples | 75 / 75 | 750 / 750 |
+
+Browser delivery was slower than in the previous benchmark. The short run used an Intel Xeon Platinum 8573C and the soak used an AMD EPYC 7763. Hardware and application versions both changed. The 100 ms target applies to order submission.
+
+### Earlier benchmark
 
 **Passed on main at 84a4607** in [GitHub Actions run 52066951558](https://github.com/mihirshiroya/pulseX/actions/runs/52066951558) with the [PostgreSQL capacity profile](ops/load.yaml). The following documentation and results commit changes no runtime code. Both jobs used independent production-mode stacks, with Chromium and the load generator sharing the runner. No private workspace data was used.
 
