@@ -1,5 +1,7 @@
 # PulseX
 
+[Market screener research and checklist](docs/market-screener.md)
+
 [Portfolio scenarios research and checklist](docs/portfolio-scenarios.md)
 
 [Market insights research and checklist](docs/market-insights.md)
